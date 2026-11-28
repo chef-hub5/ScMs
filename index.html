@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Clasten - School Management</title>
   <link rel="icon" type="image/svg+xml" href="flags/logo.svg">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Cabin:wght@400;500;600;700&family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=Lato:wght@400;700;900&family=Libre+Baskerville:wght@400;700&family=Manrope:wght@400;500;600;700;800&family=Nunito:wght@400;500;600;700;800&family=Open+Sans:wght@400;500;600;700;800&family=Quicksand:wght@400;500;600;700&family=Raleway:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
     :root{--ink:#172033;--muted:#758096;--line:#e4e8ef;--surface:#fff;--soft:#f5f7fb;--school-background:var(--soft);--brand:#3762ea;--brand-foreground:#fff;--accent:#17b890;--danger:#dd5574;--shadow:0 20px 50px #20304d14;--radius:18px;--font:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -17,6 +18,7 @@
     .branding-preview{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--school-background)}.branding-preview img{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:12px;padding:5px}.branding-preview strong{display:block;font-size:13px}.branding-color-swatch{display:inline-block;width:18px;height:18px;vertical-align:middle;border:1px solid #0002;border-radius:50%;margin-right:6px}.primary{color:var(--brand-foreground,#fff)}.login-screen.portal-mode{background:var(--brand)}
     .password-wrap{position:relative}.password-wrap input{padding-right:48px}.password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;border-radius:8px;color:var(--muted);background:transparent}.password-toggle:hover,.password-toggle:focus-visible{color:var(--brand);background:var(--soft)}.password-toggle svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.password-toggle .icon-eye-off{display:none}.password-toggle.is-visible .icon-eye{display:none}.password-toggle.is-visible .icon-eye-off{display:block}
     .login-screen{position:fixed;inset:0;z-index:100;background:linear-gradient(135deg,#172033,#3762ea);display:grid;place-items:center;padding:20px}.landing-background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.login-screen::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#10213be8 0%,#173b72c7 52%,#10213b9c 100%);pointer-events:none}.marketing-panel,.login-card{position:relative;z-index:1}.login-card{width:min(430px,100%);background:var(--surface);border-radius:24px;padding:34px;box-shadow:0 30px 80px #10182766}.login-card h1{margin:18px 0 7px;font-size:27px}.login-card p{margin:0 0 24px;color:var(--muted);font-size:13px}.login-card .field{margin-bottom:15px}.login-help{margin-top:16px;padding:12px;border-radius:10px;background:var(--soft);font-size:11px;color:var(--muted)}.portal-mode{grid-template-columns:1fr;align-content:center;justify-items:center;background:radial-gradient(ellipse at 18% 0%,#4973df 0%,#1b2c52 50%,#121a2b 100%)}.portal-mode::after{background:linear-gradient(135deg,#10182730,#10182775)}.portal-mode .marketing-panel,.portal-mode .landing-background{display:none}.portal-mode .login-card{width:min(440px,100%);border:1px solid #ffffff99;box-shadow:0 35px 100px #08132877}.portal-mode .auth-switch{display:none}.portal-branding{display:flex;align-items:center;gap:13px;padding:0 0 22px;margin-bottom:20px;border-bottom:1px solid var(--line)}.portal-branding[hidden]{display:none}.portal-school-mark{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(135deg,var(--brand),#17b890);color:#fff;font-size:21px;font-weight:850;box-shadow:0 8px 18px #3762ea35}.portal-branding h2{margin:0 0 4px;font-size:18px;overflow-wrap:anywhere}.portal-branding p{margin:0;color:var(--muted);font-size:11px}.portal-mode #loginSchoolCode{background:var(--soft);color:var(--muted)}.user-menu{display:flex;align-items:center;gap:8px}.user-name{font-size:12px;font-weight:750;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.profile-avatar{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid var(--line);background:#e8edff;color:var(--brand);font-weight:800}.notification-wrap{position:relative;display:inline-flex}.notification-badge{position:absolute;top:-7px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:10px;background:#d92d45;color:#fff;font-size:10px;font-weight:800;line-height:18px;text-align:center;border:2px solid var(--surface)}.inbox-item{padding:15px 0;border-bottom:1px solid var(--line)}.inbox-item:last-child{border-bottom:0}.inbox-item strong{display:block;font-size:13px}.inbox-item span{display:block;color:var(--muted);font-size:12px;margin-top:5px}.admin-only:not(.view){display:block}
+    .google-divider{display:flex;align-items:center;gap:10px;margin:16px 0;color:var(--muted);font-size:11px}.google-divider::before,.google-divider::after{content:"";height:1px;background:var(--line);flex:1}.google-signin{min-height:44px;display:flex;justify-content:center}.google-signin-status{min-height:18px;margin:8px 0 0!important;color:var(--muted)!important;font-size:11px!important;text-align:center}
     .period-controls{display:flex;align-items:center;gap:7px}.period-select{min-width:120px;max-width:155px}.notification-item{padding:15px 18px;border-bottom:1px solid var(--line)}.notification-item:last-child{border-bottom:0}.notification-item.is-unread{background:#f5f7ff;border-left:3px solid var(--brand)}.notification-item-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.notification-item-head strong{overflow-wrap:anywhere}.notification-status{flex:0 0 auto;padding:4px 8px;border-radius:20px;background:var(--soft);color:var(--muted);font-size:10px;font-weight:750}.notification-item.is-unread .notification-status{background:#e8edff;color:var(--brand)}.notification-item p{margin:8px 0;color:var(--ink);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}.notification-item-meta{color:var(--muted);font-size:11px}.notification-item .notification-toggle{margin-top:10px;padding:7px 10px;font-size:11px}
     @media(max-width:470px){.period-select{min-width:0;width:112px;padding:0 7px}.period-controls{gap:4px}}
     @media(max-width:850px){.topbar{padding:0 16px;gap:12px}.school-switcher{display:none}.menu-toggle{display:block}.top-actions .select-control{display:none}.top-actions .period-controls .period-select{display:block}.nav{position:fixed;top:74px;left:12px;right:12px;display:none;flex-direction:column;align-items:stretch;padding:10px;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);z-index:30}.nav.open{display:flex}.nav button{text-align:left}.content{padding:24px 16px 45px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-grid,.two-col{grid-template-columns:1fr}.page-head{display:block}.page-head .actions{margin-top:16px}.table-card{overflow-x:auto}.table-tools{min-width:520px}.calendar-card{overflow:auto}.calendar-grid{min-width:700px}.modal-backdrop{padding:12px}.modal{max-height:calc(100vh - 24px)}}
@@ -786,9 +788,15 @@
         <div class="field"><label for="loginEmail">Email address</label><input id="loginEmail" type="email" autocomplete="username" required></div>
         <div class="field"><label for="loginPassword">Password</label><div class="password-wrap"><input id="loginPassword" type="password" autocomplete="current-password" required><button class="password-toggle" type="button" aria-label="Show password" aria-controls="loginPassword"><svg class="icon-eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg><svg class="icon-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"></path><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a14.8 14.8 0 0 1-3.1 3.8M6.2 6.2C3.5 8.1 2 12 2 12s3.6 7 10 7a10.5 10.5 0 0 0 4-.8"></path></svg></button></div></div>
         <button class="primary" type="submit" style="width:100%">Log in</button><button type="button" class="secondary" id="forgotPassword" style="width:100%;margin-top:10px">Forgot password?</button><p class="auth-status" id="loginStatus" role="status"></p>
+        <div class="google-divider">OR</div>
+        <div class="google-signin" id="googleLoginButton" aria-label="Continue with Google"></div>
+        <p class="google-signin-status" id="googleLoginStatus" role="status"></p>
       </form>
       <form class="auth-form" id="signupForm" hidden>
         <h1 id="signupHeading">Start your free trial</h1><p id="signupDescription">Create a separate workspace for your school. No card required to start.</p>
+        <div class="google-signin" id="googleSignupButton" aria-label="Sign up with Google"></div>
+        <p class="google-signin-status" id="googleSignupStatus" role="status"></p>
+        <div class="google-divider">or create a password</div>
         <div class="field"><label for="signupSchool">School name</label><input id="signupSchool" required maxlength="100"></div>
         <div class="field"><label for="signupCode">Preferred school code</label><input id="signupCode" required minlength="3" maxlength="40" pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*" placeholder="e.g. bright-future"><small>Your unique login code will be shown after signup.</small></div>
         <div class="field"><label for="signupPeriod">Billing period</label><select id="signupPeriod"><option value="annual" selected>1 year (recommended)</option><option value="per_term">Per term</option></select></div>
@@ -1516,7 +1524,7 @@
     $("#closeTerms").addEventListener("click",closeTermsModal);
     $("#termsModal").addEventListener("click",event=>{if(event.target.id==="termsModal")closeTermsModal()});
     document.addEventListener("keydown",event=>{const modal=$("#termsModal");if(!modal.classList.contains("open"))return;if(event.key==="Escape"){closeTermsModal();return}if(event.key!=="Tab")return;const focusable=$$("#termsModal button:not([disabled]),#termsModal a[href]"),first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}});
-    function showAuthForm(id){["loginForm","signupForm","verifyForm","resetRequestForm","resetCompleteForm"].forEach(formId=>$("#"+formId).hidden=formId!==id);$("#showLogin").classList.toggle("active",id==="loginForm");$("#showSignup").classList.toggle("active",id==="signupForm"&&signupMode==="trial"||id==="verifyForm"&&signupMode==="trial");$("#showPaidSignup").classList.toggle("active",id==="signupForm"&&signupMode==="paid"||id==="verifyForm"&&signupMode==="paid");}
+    function showAuthForm(id){["loginForm","signupForm","verifyForm","resetRequestForm","resetCompleteForm"].forEach(formId=>$("#"+formId).hidden=formId!==id);if(id==="signupForm"){["signupPassword","signupConfirmPassword"].forEach(fieldId=>{$("#"+fieldId).required=true;$("#"+fieldId).closest(".field").hidden=false})}$("#showLogin").classList.toggle("active",id==="loginForm");$("#showSignup").classList.toggle("active",id==="signupForm"&&signupMode==="trial"||id==="verifyForm"&&signupMode==="trial");$("#showPaidSignup").classList.toggle("active",id==="signupForm"&&signupMode==="paid"||id==="verifyForm"&&signupMode==="paid");}
     $("#showLogin").addEventListener("click",()=>{clearCampusLoginPrompt();showAuthForm("loginForm")});$("#showSignup").addEventListener("click",()=>{clearCampusLoginPrompt();setSignupMode("trial");showAuthForm("signupForm")});$("#showPaidSignup").addEventListener("click",async()=>{clearCampusLoginPrompt();setSignupMode("paid");showAuthForm("signupForm");await loadSignupPlans()});
     let pendingSignupEmail="",pendingSchoolCode="",signupMode="trial",signupPlans=[],signupPlansLoad=null;
     function signupPriceLabel(amount){return Number(amount)>0?`NGN ${Number(amount).toLocaleString("en-NG")}`:"Not configured"}
@@ -1536,6 +1544,58 @@
     $$("[data-landing-auth]").forEach(button=>button.addEventListener("click",async()=>{const action=button.dataset.landingAuth;if(action==="login"){$("#showLogin").click()}else if(action==="trial"){$("#showSignup").click()}else if(action==="paid"){$("#showPaidSignup").click()}$("#loginForm,#signupForm").closest(".login-card").scrollIntoView({behavior:"smooth",block:"center"})}));
     const socialPlatformLabels={linkedin:"LinkedIn",instagram:"Instagram",facebook:"Facebook"};
     $$("[data-social-link]").forEach(button=>button.addEventListener("click",()=>{const platform=socialPlatformLabels[button.dataset.socialLink];if(!platform)return;const message=`Clasten's ${platform} profile link will be added soon.`;$("#landingSocialStatus").textContent=message;toast(message)}));
+    let googleSignInInitialized=false;
+    function decodeGoogleCredential(credential){
+      try{
+        const payload=credential.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
+        return JSON.parse(decodeURIComponent(Array.prototype.map.call(atob(payload),char=>"%"+("00"+char.charCodeAt(0).toString(16)).slice(-2)).join("")));
+      }catch(error){return {}}
+    }
+    async function initializeGoogleSignIn(){
+      if(googleSignInInitialized)return;
+      if(!window.google?.accounts?.id){window.setTimeout(initializeGoogleSignIn,250);return}
+      try{
+        const config=await fetchApiResult("googleConfig",{},"",false,false);
+        if(!config.configured){
+          $("#googleLoginStatus").textContent="Google Sign-In is not configured yet.";
+          $("#googleSignupStatus").textContent="Google Sign-In is not configured yet.";
+          return;
+        }
+        google.accounts.id.initialize({
+          client_id:config.clientId,
+          callback:async response=>{
+            const signupVisible=!$("#signupForm").hidden;
+            const payload=decodeGoogleCredential(response.credential);
+            if(signupVisible){
+              if(payload.name)$("#signupAdmin").value=payload.name;
+              if(payload.email)$("#signupEmail").value=payload.email;
+              const randomPassword=Array.from(crypto.getRandomValues(new Uint32Array(6)),value=>value.toString(36)).join("")+"G9!";
+              $("#signupPassword").value=randomPassword;
+              $("#signupConfirmPassword").value=randomPassword;
+              ["signupPassword","signupConfirmPassword"].forEach(id=>{$("#"+id).required=false;$("#"+id).closest(".field").hidden=true});
+              $("#googleSignupStatus").textContent="Google identity selected. Complete the school details below.";
+              $("#signupSchool").focus();
+              return;
+            }
+            $("#googleLoginStatus").textContent="Verifying Google account...";
+            try{
+              const result=await apiRequest("googleLogin",{credential:response.credential,schoolCode:$("#loginSchoolCode").value.trim(),loginEntry:campusLoginCode?"campusPortal":pageParams.has("school")?"schoolPortal":"landing"});
+              if(result.requiresCampusSelection){showCampusLoginChallenge(result);$("#googleLoginStatus").textContent="";return}
+              await finishInteractiveLogin(result);
+              $("#googleLoginStatus").textContent="";
+            }catch(error){$("#googleLoginStatus").textContent=error.message}
+          }
+        });
+        const options={theme:"outline",size:"large",text:"continue_with",shape:"pill",width:320};
+        google.accounts.id.renderButton($("#googleLoginButton"),options);
+        google.accounts.id.renderButton($("#googleSignupButton"),options);
+        googleSignInInitialized=true;
+      }catch(error){
+        $("#googleLoginStatus").textContent=error.message;
+        $("#googleSignupStatus").textContent=error.message;
+      }
+    }
+    initializeGoogleSignIn();
     $("#signupForm").addEventListener("submit",async e=>{e.preventDefault();if(!$("#termsConsent").checked){$("#signupStatus").textContent="Please accept the Terms of Service, Privacy Notice, and Refund Policy to continue.";$("#termsConsent").focus();return}if($("#signupPassword").value!==$("#signupConfirmPassword").value){$("#signupStatus").textContent="The passwords do not match.";$("#signupConfirmPassword").focus();return}const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;$("#signupStatus").textContent="Sending verification email...";try{const result=await apiRequest("signupRequest",{schoolName:$("#signupSchool").value.trim(),schoolCode:$("#signupCode").value.trim(),plan:$("#signupPlan").value,signupMode:signupMode,billingPeriod:$("#signupPeriod").value,adminName:$("#signupAdmin").value.trim(),email:$("#signupEmail").value.trim().toLowerCase(),password:$("#signupPassword").value,termsAccepted:$("#termsConsent").checked,termsVersion:SCHOLARO_TERMS_VERSION});pendingSignupEmail=$("#signupEmail").value.trim().toLowerCase();pendingSchoolCode=result.schoolCode;$("#verifyInstructions").textContent=`${result.message} Your school login code will be ${pendingSchoolCode}.`;$("#verifyForm").dataset.email=pendingSignupEmail;showAuthForm("verifyForm");$("#verifyStatus").textContent=""}catch(error){$("#signupStatus").textContent=error.message}finally{button.disabled=false}});
     $("#verifyForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;$("#verifyStatus").textContent="Verifying your email and creating your school workspace...";try{const result=await apiRequest("verifySignup",{email:pendingSignupEmail||e.currentTarget.dataset.email,code:$("#verifyCode").value.trim()});$("#loginSchoolCode").value=result.schoolCode;$("#loginEmail").value=pendingSignupEmail||e.currentTarget.dataset.email;$("#loginStatus").textContent=[result.message,result.setupWarning].filter(Boolean).join(" ");$("#signupForm").reset();$("#termsConsent").checked=false;$("#verifyForm").reset();pendingSignupEmail="";showAuthForm("loginForm")}catch(error){$("#verifyStatus").textContent=error.message}finally{button.disabled=false}});
     $("#forgotPassword").addEventListener("click",()=>{clearCampusLoginPrompt();showAuthForm("resetRequestForm");$("#resetSchoolCode").value=$("#loginSchoolCode").value.trim();$("#resetEmail").value=$("#loginEmail").value.trim()});

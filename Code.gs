@@ -189,6 +189,8 @@ function doPost(e) {
       return json_({ ok: true, plans: getPlans_({ annualDiscountEligible: annualDiscountEligible }) });
     }
     if (body.action === "login") return json_(login_(body));
+    if (body.action === "googleConfig") return json_(getGoogleSignInConfig_());
+    if (body.action === "googleLogin") return json_(googleLogin_(body));
     if (body.action === "completeAdminCampusLogin") return json_(completeAdminCampusLogin_(body));
 
     if (body.action === "paystackReturn") {
@@ -2959,6 +2961,102 @@ function sendAdmissionsEmail_(to, subject, heading, introduction, action, school
     : "";
   const htmlBody = `<div style="background:#f3f6fb;padding:30px 12px;font-family:Arial,sans-serif;color:#172033"><div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e4e8ef;border-radius:16px;overflow:hidden"><div style="height:7px;background:linear-gradient(90deg,#3762ea,#17b890)"></div><div style="padding:28px"><div style="font-size:11px;font-weight:bold;letter-spacing:2px;color:#3762ea">${admissionsHtml_(brand)} · SCHOOL ADMISSIONS</div><h2 style="margin:22px 0 14px;font-size:23px">${admissionsHtml_(subject)}</h2><p style="margin:0 0 14px;font-size:16px;font-weight:bold">${admissionsHtml_(heading)}</p><div style="font-size:14px;line-height:1.75">${introduction}${button}</div><p style="border-top:1px solid #e4e8ef;padding-top:16px;margin:24px 0 0;color:#758096;font-size:11px">This is an automated message from ${admissionsHtml_(brand)}. If you have questions, contact the school directly.</p></div></div></div>`;
   MailApp.sendEmail({ to: recipient, subject: subject, name: `${brand} Admissions`, body: plainBody, htmlBody: htmlBody });
+}
+
+function getGoogleSignInConfig_() {
+  const clientId = String(PropertiesService.getScriptProperties().getProperty("GOOGLE_CLIENT_ID") || "").trim();
+  return { ok: true, configured: Boolean(clientId), clientId: clientId };
+}
+
+function verifyGoogleCredential_(credential) {
+  const clientId = String(PropertiesService.getScriptProperties().getProperty("GOOGLE_CLIENT_ID") || "").trim();
+  if (!clientId) throw new Error("Google Sign-In is not configured on this server. Set the GOOGLE_CLIENT_ID script property.");
+  if (!credential || String(credential).length > 12000) throw new Error("The Google sign-in credential is missing or invalid.");
+  const response = UrlFetchApp.fetch(
+    "https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(String(credential)),
+    { muteHttpExceptions: true }
+  );
+  if (response.getResponseCode() !== 200) throw new Error("Google could not verify this sign-in.");
+  let payload;
+  try {
+    payload = JSON.parse(response.getContentText());
+  } catch (error) {
+    throw new Error("Google returned an invalid sign-in response.");
+  }
+  if (String(payload.aud || "") !== clientId) throw new Error("This Google sign-in is not authorized for Clasten.");
+  if (!["accounts.google.com", "https://accounts.google.com"].includes(String(payload.iss || ""))) {
+    throw new Error("The Google sign-in issuer is invalid.");
+  }
+  if (String(payload.email_verified).toLowerCase() !== "true") {
+    throw new Error("Use a Google account with a verified email address.");
+  }
+  if (Number(payload.exp || 0) * 1000 <= Date.now()) throw new Error("The Google sign-in expired. Please try again.");
+  return {
+    email: String(payload.email || "").trim().toLowerCase(),
+    name: String(payload.name || "").trim(),
+    picture: String(payload.picture || "").trim()
+  };
+}
+
+function googleLogin_(body) {
+  let identity;
+  try {
+    identity = verifyGoogleCredential_(body.credential);
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+  if (!identity.email) return { ok: false, error: "Google did not provide a verified email address." };
+
+  const tenant = findTenant_(body.schoolCode);
+  if (!tenant) return { ok: false, error: "School code not found. Check the code or contact your school." };
+  requestSpreadsheetId = String(tenant.spreadsheetId);
+  ensureHeaders_(USERS, ["sessionVersion"]);
+  const users = readRows_(USERS);
+  const account = users.filter(row =>
+    String(row.email || "").toLowerCase().trim() === identity.email
+  ).pop();
+  if (!account) return { ok: false, error: "This Google account is not registered for this school." };
+
+  const role = String(account.role || account.type || "").trim().toLowerCase();
+  if (!["admin", "employee", "parent"].includes(role)) {
+    return { ok: false, error: "This account is not authorized to use a school workspace." };
+  }
+
+  account.email = identity.email;
+  account.role = role;
+  account.type = role;
+  if (!String(account.name || "").trim() && identity.name) account.name = identity.name;
+  if (!String(account.profilePicture || "").trim() && identity.picture) account.profilePicture = identity.picture;
+
+  if (role === "employee" || role === "parent") {
+    const profileRecord = readSchoolRecords_(role).find(record =>
+      String(record.email || "").trim().toLowerCase() === identity.email
+    );
+    const dashboardStatus = String(account.dashboardStatus || profileRecord && profileRecord.dashboardStatus || "").trim().toLowerCase();
+    if (dashboardStatus && !["active", "activated"].includes(dashboardStatus) &&
+        !(account.passwordHash || account.password)) {
+      return { ok: false, error: "This account has not been activated by the school yet." };
+    }
+  }
+
+  const isOwner = isSchoolOwnerAdmin_(account, tenant);
+  const loginEntry = body.loginEntry === "schoolPortal" || body.loginEntry === "campusPortal"
+    ? body.loginEntry
+    : "landing";
+  if (loginEntry === "landing" && role !== "admin" && role !== "parent" && role !== "employee") {
+    return { ok: false, error: "Use your school's portal link to sign in." };
+  }
+  if (loginEntry === "landing" && role !== "admin") {
+    return { ok: false, error: "Only the school owner can sign in from the Clasten landing page. Use your school's portal link to sign in." };
+  }
+  if (role === "admin" && !isOwner && loginEntry !== "campusPortal") {
+    return { ok: false, error: "Campus administrators must use the dedicated campus administrator sign-in link provided by the school owner." };
+  }
+  if (loginEntry === "campusPortal" && role !== "admin") {
+    return { ok: false, error: "The campus administrator sign-in is only available to administrator accounts." };
+  }
+  if (role === "admin") return startAdminCampusLogin_(account, tenant);
+  return createLoginSession_(account, tenant, account.campusId || account.activeCampusId || DEFAULT_CAMPUS_ID);
 }
 
 function login_(body) {
