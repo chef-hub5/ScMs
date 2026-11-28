@@ -1544,7 +1544,15 @@
     $$("[data-landing-auth]").forEach(button=>button.addEventListener("click",async()=>{const action=button.dataset.landingAuth;if(action==="login"){$("#showLogin").click()}else if(action==="trial"){$("#showSignup").click()}else if(action==="paid"){$("#showPaidSignup").click()}$("#loginForm,#signupForm").closest(".login-card").scrollIntoView({behavior:"smooth",block:"center"})}));
     const socialPlatformLabels={linkedin:"LinkedIn",instagram:"Instagram",facebook:"Facebook"};
     $$("[data-social-link]").forEach(button=>button.addEventListener("click",()=>{const platform=socialPlatformLabels[button.dataset.socialLink];if(!platform)return;const message=`Clasten's ${platform} profile link will be added soon.`;$("#landingSocialStatus").textContent=message;toast(message)}));
-    let googleSignInInitialized=false;
+    let googleSignInInitialized=false,googleSignInLoadAttempts=0;
+    function showGoogleSignInError(error){
+      const message=String(error?.message||"Google Sign-In could not be initialized.");
+      const setupMessage=/session has expired|unknown action/i.test(message)
+        ?"Google Sign-In configuration is unavailable from the connected Apps Script deployment. Deploy the latest Code.gs version, confirm APP_SCRIPT_URL points to that deployment, and set GOOGLE_CLIENT_ID."
+        :message;
+      $("#googleLoginStatus").textContent=setupMessage;
+      $("#googleSignupStatus").textContent=setupMessage;
+    }
     function decodeGoogleCredential(credential){
       try{
         const payload=credential.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
@@ -1553,12 +1561,19 @@
     }
     async function initializeGoogleSignIn(){
       if(googleSignInInitialized)return;
-      if(!window.google?.accounts?.id){window.setTimeout(initializeGoogleSignIn,250);return}
+      if(!window.google?.accounts?.id){
+        googleSignInLoadAttempts++;
+        if(googleSignInLoadAttempts>=40){
+          showGoogleSignInError(new Error("Google Identity Services did not load. Check your connection or browser content-blocking settings, then reload."));
+          return;
+        }
+        window.setTimeout(initializeGoogleSignIn,250);
+        return;
+      }
       try{
         const config=await fetchApiResult("googleConfig",{},"",false,false);
         if(!config.configured){
-          $("#googleLoginStatus").textContent="Google Sign-In is not configured yet.";
-          $("#googleSignupStatus").textContent="Google Sign-In is not configured yet.";
+          showGoogleSignInError(new Error("Google Sign-In is not configured. Add GOOGLE_CLIENT_ID to the Apps Script project properties."));
           return;
         }
         google.accounts.id.initialize({
@@ -1591,8 +1606,7 @@
         google.accounts.id.renderButton($("#googleSignupButton"),options);
         googleSignInInitialized=true;
       }catch(error){
-        $("#googleLoginStatus").textContent=error.message;
-        $("#googleSignupStatus").textContent=error.message;
+        showGoogleSignInError(error);
       }
     }
     initializeGoogleSignIn();
