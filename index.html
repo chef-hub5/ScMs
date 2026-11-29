@@ -735,6 +735,18 @@
     }
     @media(max-width:380px){.dashboard-action-grid{grid-template-columns:1fr}.dashboard-quick-head{align-items:flex-start;flex-direction:column;gap:4px}}
     @media(prefers-reduced-motion:reduce){.app:not(.parent-employee-portal) #dashboard.active .stats .stat,.dashboard-action{transition:none}}
+    .school-code-dialog{width:min(440px,calc(100vw - 28px));max-width:none;padding:26px;border:0;border-radius:20px;background:var(--surface);color:var(--ink);box-shadow:0 30px 80px #10182766}
+    .school-code-dialog::backdrop{background:#101827b8}
+    .school-code-dialog h2{margin:0 0 8px;font-size:21px}
+    .school-code-dialog p{color:var(--muted);font-size:13px;line-height:1.55}
+    .school-code-dialog .school-code-summary{display:grid;gap:15px;margin:20px 0;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--soft)}
+    .school-code-dialog .school-code-summary label,.school-code-dialog .school-code-summary span{display:block;margin-bottom:6px;color:var(--muted);font-size:11px;font-weight:750}
+    .school-code-dialog .school-code-summary strong{display:block;overflow-wrap:anywhere;font-size:15px}
+    .school-code-dialog .school-code-copy-row{display:flex;gap:8px;align-items:center}
+    .school-code-dialog #schoolCodeValue{min-width:0;flex:1;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:700 14px ui-monospace,SFMono-Regular,Consolas,monospace}
+    .school-code-dialog #schoolCodeCopyStatus{min-height:18px;margin:8px 0;color:var(--muted);font-size:12px}
+    .school-code-dialog #continueToWorkspace{width:100%}
+    @media(max-width:470px){.school-code-dialog{padding:21px}.school-code-dialog .school-code-copy-row{align-items:stretch;flex-direction:column}.school-code-dialog .school-code-copy-row button{width:100%}}
   </style>
 </head>
 <body>
@@ -922,6 +934,16 @@
   <dialog class="google-signup-dialog" id="googleSignupDialog" aria-labelledby="signupHeading">
     <div class="google-signup-modal-bar"><button type="button" class="close" id="closeGoogleSignup" aria-label="Close school signup">&times;</button></div>
     <div id="googleSignupFormMount"></div>
+  </dialog>
+  <dialog class="school-code-dialog" id="schoolCodeDialog" aria-labelledby="schoolCodeTitle" aria-describedby="schoolCodeInstructions">
+    <h2 id="schoolCodeTitle">Keep your school code safe</h2>
+    <p id="schoolCodeInstructions">Copy and save this code. You will need it whenever you sign in to your school.</p>
+    <div class="school-code-summary">
+      <div><span>School name</span><strong id="schoolCodeSchoolName"></strong></div>
+      <div><label for="schoolCodeValue">School code</label><div class="school-code-copy-row"><input id="schoolCodeValue" readonly><button class="secondary" id="copySchoolCode" type="button">Copy code</button></div></div>
+    </div>
+    <p id="schoolCodeCopyStatus" role="status" aria-live="polite"></p>
+    <button class="primary" id="continueToWorkspace" type="button">Continue to school dashboard</button>
   </dialog>
   <div class="modal-backdrop campus-login-backdrop" id="campusLoginModal" aria-hidden="true"><section class="modal campus-login-dialog" role="dialog" aria-modal="true" aria-labelledby="campusLoginTitle" aria-describedby="campusLoginDescription" tabindex="-1"><header class="modal-head"><div><h2 id="campusLoginTitle">Confirm campus</h2><p id="campusLoginDescription">Confirm your campus access to continue.</p></div></header><form class="form" id="campusLoginForm"><div class="form-grid"><div class="field full"><label for="campusLoginSelect">Campus</label><select id="campusLoginSelect" required></select></div><div class="field full" id="campusLoginPinField"><label for="campusLoginPin">Campus PIN or password</label><input id="campusLoginPin" type="password" autocomplete="current-password" minlength="6" maxlength="64"><small id="campusLoginHint">Enter the PIN or password for this campus.</small></div></div><p class="auth-status" id="campusLoginStatus" role="status" aria-live="polite"></p><div class="form-foot"><button class="secondary" id="cancelCampusLogin" type="button">Back</button><button class="primary" type="submit">Sign in to campus</button></div></form></section></div>
   <div class="app">
@@ -1541,6 +1563,54 @@
     function showAuthForm(id){if(id!=="loginForm"&&pendingGoogleCredential)clearPendingGoogleLogin();["loginForm","signupForm","verifyForm","resetRequestForm","resetCompleteForm"].forEach(formId=>$("#"+formId).hidden=formId!==id);if(id==="signupForm"){["signupPassword","signupConfirmPassword"].forEach(fieldId=>{$("#"+fieldId).required=true;$("#"+fieldId).closest(".field").hidden=false});requestAnimationFrame(renderGoogleSignupButton)}$("#showLogin").classList.toggle("active",id==="loginForm");$("#showSignup").classList.toggle("active",id==="signupForm"&&signupMode==="trial"||id==="verifyForm"&&signupMode==="trial");$("#showPaidSignup").classList.toggle("active",id==="signupForm"&&signupMode==="paid"||id==="verifyForm"&&signupMode==="paid");}
     $("#showLogin").addEventListener("click",()=>{clearCampusLoginPrompt();showAuthForm("loginForm")});$("#showSignup").addEventListener("click",()=>{clearCampusLoginPrompt();setSignupMode("trial");showAuthForm("signupForm")});$("#showPaidSignup").addEventListener("click",async()=>{clearCampusLoginPrompt();setSignupMode("paid");showAuthForm("signupForm");await loadSignupPlans()});
     let pendingSignupEmail="",pendingSchoolCode="",pendingGoogleSignupChallenge="",signupMode="trial",signupPlans=[],signupPlansLoad=null;
+    const schoolCodeConfirmationKey="scholaroPendingSchoolCodeConfirmation";
+    function rememberSchoolCodeConfirmation(result){
+      const schoolCode=String(result.schoolCode||result.tenantId||"").trim();
+      const tenantId=String(result.tenantId||schoolCode).trim();
+      const mode=String(result.signupMode||"").toLowerCase();
+      if(!schoolCode||!tenantId||!["trial","paid"].includes(mode))throw new Error("The school server did not return the school name and code needed to finish setup.");
+      sessionStorage.setItem(schoolCodeConfirmationKey,JSON.stringify({schoolName:String(result.schoolName||"School"),schoolCode:schoolCode,tenantId:tenantId,signupMode:mode}));
+    }
+    function showPendingSchoolCodeConfirmation(){
+      const stored=sessionStorage.getItem(schoolCodeConfirmationKey);
+      if(!stored||!currentUser)return false;
+      let confirmation;
+      try{confirmation=JSON.parse(stored)}catch(error){sessionStorage.removeItem(schoolCodeConfirmationKey);console.warn(`Could not read the pending school code confirmation: ${error.message}`);return false}
+      if(!confirmation||!confirmation.schoolName||!confirmation.schoolCode||!confirmation.tenantId||!["trial","paid"].includes(confirmation.signupMode)){
+        sessionStorage.removeItem(schoolCodeConfirmationKey);
+        console.warn("Discarded invalid pending school code confirmation.");
+        return false;
+      }
+      if(String(currentUser.tenantId||"").trim().toLowerCase()!==String(confirmation.tenantId).trim().toLowerCase()){
+        sessionStorage.removeItem(schoolCodeConfirmationKey);
+        return false;
+      }
+      if(confirmation.signupMode==="paid"&&(String(currentUser.subscriptionStatus||"").toLowerCase()!=="active"||currentUser.accessActive!==true))return false;
+      $("#schoolCodeSchoolName").textContent=confirmation.schoolName;
+      $("#schoolCodeValue").value=confirmation.schoolCode;
+      $("#schoolCodeCopyStatus").textContent="";
+      const dialog=$("#schoolCodeDialog");
+      if(!dialog.open)dialog.showModal();
+      return true;
+    }
+    $("#schoolCodeDialog").addEventListener("cancel",event=>event.preventDefault());
+    $("#copySchoolCode").addEventListener("click",async()=>{
+      const input=$("#schoolCodeValue"),status=$("#schoolCodeCopyStatus");
+      input.focus();input.select();
+      try{
+        if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);
+        else if(!document.execCommand("copy"))throw new Error("Clipboard access is unavailable.");
+        status.textContent="School code copied. Keep it somewhere safe.";
+      }catch{
+        input.select();
+        status.textContent="Could not copy automatically. The code is selected so you can copy it manually.";
+      }
+    });
+    $("#continueToWorkspace").addEventListener("click",()=>{
+      $("#schoolCodeDialog").close();
+      sessionStorage.removeItem(schoolCodeConfirmationKey);
+      if(currentUser)showView("dashboard");
+    });
     function signupPriceLabel(amount){return Number(amount)>0?`NGN ${Number(amount).toLocaleString("en-NG")}`:"Not configured"}
     function annualOriginalPrice(plan){const configured=Number(plan?.annualOriginalPrice),legacy=Number(plan?.annualPrice)+Number(plan?.annualSavings);return configured>0?configured:legacy>0?legacy:0}
     function hasAnnualDiscount(plan,period){return period==="annual"&&["standard","enterprise"].includes(String(plan?.id||"").toLowerCase())&&Number(plan?.annualSavings)>0&&Number(plan?.annualDiscountPercent)>0&&annualOriginalPrice(plan)>0}
@@ -1550,7 +1620,7 @@
     function planWithCurrentCapacity(plan){if(!plan||!["basic","standard"].includes(String(plan.id||"").toLowerCase()))return plan;const limit=String(plan.id).toLowerCase()==="basic"?100:200,description=String(plan.description||"").replace(/up to \d+ active students/i,`up to ${limit} active students`),features=(plan.features||[]).map(feature=>String(feature).replace(/up to \d+ active students/i,`Up to ${limit} active students`));return{...plan,description,features}}
     function renderSignupPlanDetails(){const plan=planWithCurrentCapacity(signupPlans.find(item=>item.id===$("#signupPlan").value));$("#signupPlanDetails").hidden=false;if(!plan)return;const period=$("#signupPeriod").value,amount=period==="per_term"?plan.perTermPrice:plan.annualPrice,periodLabel=period==="per_term"?"per term":"1 year",priceLabel=signupMode==="trial"?`after the 14-day free trial · billed ${periodLabel}`:`for ${periodLabel}`;$("#signupPlanName").textContent=`${plan.name} plan`;$("#signupPlanDescription").textContent=plan.description||"";$("#signupPlanPrice").innerHTML=`<div class="signup-price-main">${escapeHtml(signupPriceLabel(amount))}${annualPriceStrikeMarkup(plan,period)}</div><small>${priceLabel}</small>${annualSavingsMarkup(plan,period)}`;$("#signupPlanFeatures").innerHTML=(plan.features||[]).map(feature=>`<li>${escapeHtml(feature)}</li>`).join("")}
     function renderSignupPrices(){const period=$("#signupPeriod").value;if(!signupPlans.length){$("#signupPlan").innerHTML='<option value="">Loading plan prices...</option>';return}const selected=$("#signupPlan").value||"standard",periodLabel=period==="per_term"?"per term":"1 year";$("#signupPlan").innerHTML=signupPlans.map(plan=>{const amount=period==="per_term"?plan.perTermPrice:plan.annualPrice;return `<option value="${escapeHtml(plan.id)}">${escapeHtml(plan.name)} · ${escapeHtml(signupPriceLabel(amount))} / ${periodLabel}</option>`}).join("");$("#signupPlan").value=signupPlans.some(plan=>plan.id===selected)?selected:signupPlans.some(plan=>plan.id==="standard")?"standard":signupPlans[0].id;renderSignupPlanDetails()}
-    function setSignupMode(mode){signupMode=mode;const paid=mode==="paid";$("#signupHeading").textContent=paid?"Create your school account":"Start your free trial";$("#signupDescription").textContent=paid?"Choose the school plan that fits your needs.":"Choose any plan for a free 14-day trial. No card required to start.";$("#signupSubmit").textContent=paid?"Sign up":"Create trial account";$("#signupSubmit").disabled=paid&&!signupPlans.length;$("#signupPeriod").closest(".field").hidden=!paid;$("#signupPlan").closest(".field").hidden=false;$("#signupPlanDetails").hidden=false;$("#signupPlan").required=true;$("#signupPlan").disabled=paid&&!signupPlans.length;$("#signupPeriod").required=paid;$("#signupPlan").previousElementSibling.textContent=paid?"Plan and price":"Choose a plan to try";renderSignupPrices()}
+    function setSignupMode(mode){signupMode=mode;const paid=mode==="paid";$("#signupHeading").textContent=paid?"Create your school account":"Start your free trial";$("#signupDescription").textContent=paid?"Choose the school plan that fits your needs.":"Choose any plan for a free 14-day trial. No card required to start.";$("#signupSubmit").textContent=paid?"Sign up":"Create trial account";$("#signupSubmit").disabled=paid&&!signupPlans.length;$("#signupPeriod").closest(".field").hidden=false;$("#signupPlan").closest(".field").hidden=false;$("#signupPlanDetails").hidden=false;$("#signupPlan").required=true;$("#signupPlan").disabled=paid&&!signupPlans.length;$("#signupPeriod").required=paid;$("#signupPeriod").previousElementSibling.textContent=paid?"Plan and price":"Choose a plan to try";renderSignupPrices()}
     function openGoogleSignupDialog(identity){
       pendingGoogleSignupChallenge=identity.challenge;
       if(!$("#signupAdmin").value.trim()&&identity.name)$("#signupAdmin").value=identity.name;
@@ -1579,7 +1649,7 @@
     $("#closeGoogleSignup").addEventListener("click",cancelGoogleSignupDialog);
     $("#googleSignupDialog").addEventListener("cancel",event=>{event.preventDefault();cancelGoogleSignupDialog()});
     function renderLandingPricing(){const grid=$("#landingPricingGrid");if(!grid)return;if(!signupPlans.length){grid.innerHTML='<div class="pricing-loading">Current plan pricing is unavailable. Please try again later or contact support.</div>';return}const period=$("#landingPricingPeriod").value,periodLabel=period==="per_term"?"per term":"1 year";grid.innerHTML=signupPlans.map(sourcePlan=>{const plan=planWithCurrentCapacity(sourcePlan),amount=period==="per_term"?plan.perTermPrice:plan.annualPrice,features=(plan.features||[]).map(feature=>`<li>${escapeHtml(feature)}</li>`).join(""),price=Number(amount)>0?signupPriceLabel(amount):"Contact for pricing";return `<article class="landing-plan-card${plan.id==="standard"?" plan-recommended":""}"><h3>${escapeHtml(plan.name)}</h3><p>${escapeHtml(plan.description||"A plan for your school.")}</p><div class="landing-plan-price"><div class="annual-price-row">${escapeHtml(price)}${annualPriceStrikeMarkup(plan,period)}</div><small>${Number(amount)>0?`/ ${periodLabel}`:""}</small>${annualSavingsMarkup(plan,period)}</div><ul class="landing-plan-features">${features}</ul><div class="landing-plan-actions"><button type="button" class="primary" data-landing-trial-plan="${escapeHtml(plan.id)}">Start 14-day free trial</button><button type="button" class="secondary" data-landing-plan="${escapeHtml(plan.id)}">Choose paid plan</button></div></article>`}).join("");grid.querySelectorAll("[data-landing-plan], [data-landing-trial-plan]").forEach(button=>button.addEventListener("click",async()=>{const trial=button.hasAttribute("data-landing-trial-plan"),planId=button.dataset.landingTrialPlan||button.dataset.landingPlan;setSignupMode(trial?"trial":"paid");showAuthForm("signupForm");await loadSignupPlans();if(signupPlans.some(plan=>plan.id===planId)){$("#signupPeriod").value=$("#landingPricingPeriod").value;$("#signupPlan").value=planId;renderSignupPrices()}$("#signupForm").scrollIntoView({behavior:"smooth",block:"center"})}))}
-    async function loadSignupPlans(){if(campusLoginCode)return false;if(signupPlansLoad)return signupPlansLoad;signupPlansLoad=(async()=>{try{const result=await publicApiRequest("plans");if(!Array.isArray(result.plans))throw new Error("The school server returned no subscription plans.");signupPlans=result.plans;renderSignupPrices();renderLandingPricing();$("#signupPlan").disabled=false;$("#signupSubmit").disabled=false;$("#signupStatus").textContent="";return true}catch(error){signupPlans=[];$("#signupPlan").innerHTML='<option value="">Prices unavailable. Try again.</option>';$("#signupPlan").disabled=true;$("#signupSubmit").disabled=signupMode==="paid";$("#signupStatus").textContent=error.message;renderLandingPricing();return false}finally{signupPlansLoad=null}})();return signupPlansLoad}
+    async function loadSignupPlans(){if(campusLoginCode)return false;if(signupPlansLoad)return signupPlansLoad;signupPlansLoad=(async()=>{try{const result=await publicApiRequest("plans");if(!Array.isArray(result.plans))throw new Error("The school server returned no subscription plans.");signupPlans=result.plans;renderSignupPrices();renderLandingPricing();$("#signupPlan").disabled=false;$("#signupSubmit").disabled=false;if(!$("#signupStatus").classList.contains("is-loading"))$("#signupStatus").textContent="";return true}catch(error){signupPlans=[];$("#signupPlan").innerHTML='<option value="">Prices unavailable. Try again.</option>';$("#signupPlan").disabled=true;$("#signupSubmit").disabled=signupMode==="paid";if(!$("#signupStatus").classList.contains("is-loading"))$("#signupStatus").textContent=error.message;renderLandingPricing();return false}finally{signupPlansLoad=null}})();return signupPlansLoad}
     $("#signupPeriod").addEventListener("change",renderSignupPrices);$("#signupPlan").addEventListener("change",renderSignupPlanDetails);$("#landingPricingPeriod").addEventListener("change",renderLandingPricing);
     document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!portalSchoolCode)loadSignupPlans()});
     $$("[data-landing-auth]").forEach(button=>button.addEventListener("click",async()=>{const action=button.dataset.landingAuth;if(action==="login"){$("#showLogin").click()}else if(action==="trial"){$("#showSignup").click()}else if(action==="paid"){$("#showPaidSignup").click()}$("#loginForm,#signupForm").closest(".login-card").scrollIntoView({behavior:"smooth",block:"center"})}));
@@ -1663,17 +1733,17 @@
       if(!pendingGoogleSignupChallenge&&$("#signupPassword").value!==$("#signupConfirmPassword").value){setAuthProgress($("#signupStatus"),"The passwords do not match.",false);$("#signupConfirmPassword").focus();return}
       const button=e.currentTarget.querySelector('button[type="submit"]');
       button.disabled=true;
-      setAuthProgress($("#signupStatus"),pendingGoogleSignupChallenge?"Creating your school workspace...":"Sending verification email...",true);
+      setAuthProgress($("#signupStatus"),pendingGoogleSignupChallenge?"Preparing your school workspace...":"Sending verification email...",true);
       try{
         const signupDetails={schoolName:$("#signupSchool").value.trim(),schoolCode:$("#signupCode").value.trim(),plan:$("#signupPlan").value,signupMode:signupMode,billingPeriod:$("#signupPeriod").value,adminName:$("#signupAdmin").value.trim(),email:$("#signupEmail").value.trim().toLowerCase(),termsAccepted:$("#termsConsent").checked,termsVersion:SCHOLARO_TERMS_VERSION};
         if(pendingGoogleSignupChallenge){
           const result=await publicApiRequest("googleSignupComplete",{...signupDetails,challenge:pendingGoogleSignupChallenge});
+          rememberSchoolCodeConfirmation(result);
+          setAuthProgress($("#signupStatus"),"Preparing your school workspace...",true);
+          await finishInteractiveLogin(result,{googleSignup:true});
           restoreGoogleSignupForm(true);
-          $("#loginSchoolCode").value=result.schoolCode||result.tenantId;
-          $("#loginEmail").value=signupDetails.email;
-          $("#loginStatus").textContent=[result.message,result.setupWarning].filter(Boolean).join(" ");
           showAuthForm("loginForm");
-          await finishInteractiveLogin(result);
+          if(result.signupMode==="trial")showPendingSchoolCodeConfirmation();
         }else{
           const result=await apiRequest("signupRequest",{...signupDetails,password:$("#signupPassword").value});
           pendingSignupEmail=signupDetails.email;
@@ -1697,7 +1767,7 @@
     function closeCampusLoginModal(){const modal=$("#campusLoginModal");if(!modal.classList.contains("open"))return;modal.classList.remove("open");modal.setAttribute("aria-hidden","true");document.body.style.overflow="";if(campusModalReturnFocus?.isConnected)campusModalReturnFocus.focus();campusModalReturnFocus=null}
     function clearCampusLoginPrompt(){pendingCampusLoginChallenge="";$("#campusLoginSelect").innerHTML="";$("#campusLoginSelect").required=false;$("#campusLoginSelect").onchange=null;$("#campusLoginPin").value="";$("#campusLoginPin").required=false;$("#campusLoginPin").disabled=false;$("#campusLoginPinField").hidden=false;$("#campusLoginStatus").textContent="";closeCampusLoginModal()}
     function cancelCampusLogin(){clearCampusLoginPrompt();$("#loginStatus").textContent="Campus verification canceled. Verify your account again to continue.";$("#loginForm button[type=submit]").focus()}
-    async function finishInteractiveLogin(result){
+    async function finishInteractiveLogin(result,options={}){
       if(!result.authToken)throw new Error("The school server did not create a sign-in session. Redeploy Code.gs and try again.");
       const user=normalizeUser(result.user);
       sessionStorage.setItem("scholaroAuthToken",result.authToken);
@@ -1708,6 +1778,7 @@
       $("#schoolName").textContent=currentUser.schoolName||"School";
       applyAccess(resumeView!=="inbox");showView(resumeView);
       if(pendingGoogleCredential)clearPendingGoogleLogin();
+      if(options.googleSignup)return;
       if(result.signupMode==="trial")toast(`Your school is ready. School code: ${result.schoolCode||result.tenantId}.`);
       else if(result.signupMode==="paid")toast(`Your school is ready. School code: ${result.schoolCode||result.tenantId}. Complete payment to activate your plan.`);
       else if(result.campusPinSetupRequired)toast(`Welcome back, ${currentUser.name}. Set a PIN for ${result.activeCampusName||"this campus"} in Campus management.`);
@@ -1794,7 +1865,7 @@
       try{
         if(!canRetry)throw new Error("Paystack returned without a payment reference. Sign in and retry payment.");
         const result=await publicApiRequest("paystackReturn",{reference,tenant});verified=true;requiredPayment=false;$("#billingModal").classList.remove("open");document.body.style.overflow="";$("#closeBilling").hidden=false;$("#cancelBilling").hidden=false;$("#billingPlan").disabled=false;$("#billingPeriod").disabled=false;
-        if(currentUser&&String(currentUser.tenantId||"").toLowerCase()===tenant.toLowerCase()){const subscription=await apiRequest("subscription");Object.assign(currentUser,subscription);sessionStorage.setItem("scholaroCurrentUser",JSON.stringify(currentUser));applyAccess();showView("dashboard")}else{$("#loginSchoolCode").value=tenant;$("#loginStatus").textContent=result.message||"Payment confirmed. Sign in to open your school workspace."}
+        if(currentUser&&String(currentUser.tenantId||"").toLowerCase()===tenant.toLowerCase()){const subscription=await apiRequest("subscription");Object.assign(currentUser,subscription);sessionStorage.setItem("scholaroCurrentUser",JSON.stringify(currentUser));applyAccess();showView("dashboard");showPendingSchoolCodeConfirmation()}else{$("#loginSchoolCode").value=tenant;$("#loginStatus").textContent=result.message||"Payment confirmed. Sign in to open your school workspace."}
         toast(result.message||"Payment confirmed. Your school subscription is active.");
       }catch(error){
         $("#loginStatus").textContent=error.message;toast(error.message);
@@ -2955,6 +3026,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
         $("#loginScreen").classList.remove("restoring-session");
         applyAccess(resumeView!=="inbox");
         showView(resumeView);
+        showPendingSchoolCodeConfirmation();
       }catch(error){
         stopSessionRestoreProgress();
         const expired=/session has expired/i.test(error.message);
