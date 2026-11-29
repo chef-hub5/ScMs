@@ -190,7 +190,10 @@ function doPost(e) {
     }
     if (body.action === "login") return json_(login_(body));
     if (body.action === "googleConfig") return json_(getGoogleSignInConfig_());
+    if (body.action === "googleIdentity") return json_(googleIdentity_(body));
     if (body.action === "googleLogin") return json_(googleLogin_(body));
+    if (body.action === "googleSignupStart") return json_(googleSignupStart_(body));
+    if (body.action === "googleSignupComplete") return json_(googleSignupComplete_(body));
     if (body.action === "completeAdminCampusLogin") return json_(completeAdminCampusLogin_(body));
 
     if (body.action === "paystackReturn") {
@@ -2995,6 +2998,38 @@ function verifyGoogleCredential_(credential) {
     email: String(payload.email || "").trim().toLowerCase(),
     name: String(payload.name || "").trim(),
     picture: String(payload.picture || "").trim()
+  };
+}
+
+function googleIdentity_(body) {
+  try {
+    const identity = verifyGoogleCredential_(body.credential);
+    if (!identity.email) return { ok: false, error: "Google did not provide a verified email address." };
+    return { ok: true, email: identity.email, name: identity.name };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+}
+
+function googleSignupStart_(body) {
+  let identity;
+  try {
+    identity = verifyGoogleCredential_(body.credential);
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+  if (!identity.email) return { ok: false, error: "Google did not provide a verified email address." };
+  const challenge = Utilities.getUuid();
+  CacheService.getScriptCache().put(
+    `google-signup:${challenge}`,
+    JSON.stringify(identity),
+    600
+  );
+  return {
+    ok: true,
+    challenge: challenge,
+    email: identity.email,
+    name: identity.name
   };
 }
 
@@ -7653,15 +7688,15 @@ function isSubscriptionUsable_(tenant) {
   return false;
 }
 
-function signupRequest_(body) {
+function prepareSignupDetails_(body, identity) {
   const termsVersion = String(body.termsVersion || "").trim();
   if (body.termsAccepted !== true || termsVersion !== TERMS_VERSION) {
     return { ok: false, error: "Please review and accept the current Clasten terms before signing up." };
   }
   const schoolName = String(body.schoolName || "").trim();
   const adminName = String(body.adminName || "").trim();
-  const email = String(body.email || "").trim().toLowerCase();
-  const password = String(body.password || "");
+  const email = String(identity ? identity.email || "" : body.email || "").trim().toLowerCase();
+  const password = identity ? Utilities.getUuid() + Utilities.getUuid() : String(body.password || "");
   const plan = String(body.plan || "standard").toLowerCase();
   const signupMode = String(body.signupMode || "trial").toLowerCase();
   let billingPeriod = String(body.billingPeriod || "annual");
@@ -7669,8 +7704,9 @@ function signupRequest_(body) {
   if (schoolName.length < 2 || adminName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, error: "Enter the school name, administrator name, and a valid email address." };
   }
-  if (password.length < 12) return { ok: false, error: "Choose a password with at least 12 characters." };
+  if (!identity && password.length < 12) return { ok: false, error: "Choose a password with at least 12 characters." };
   if (!["basic", "standard", "enterprise"].includes(plan)) return { ok: false, error: "Choose a valid school plan." };
+  if (!["trial", "paid"].includes(signupMode)) return { ok: false, error: "Choose a valid signup option." };
   if (!["annual", "per_term"].includes(billingPeriod)) return { ok: false, error: "Choose a valid billing period." };
   if (signupMode === "paid") {
     const selectedPlan = getPlans_().find(item => item.id === plan);
@@ -7683,16 +7719,36 @@ function signupRequest_(body) {
     : `${requestedCode}-${Utilities.getUuid().slice(0, 4).replace(/-/g, "").toLowerCase()}`;
   if (!schoolCode) return { ok: false, error: "Enter a school code with at least three letters or numbers." };
   if (findTenant_(schoolCode)) return { ok: false, error: "That school code is already in use. Choose another." };
+  return {
+    ok: true,
+    signup: {
+      schoolName: schoolName,
+      adminName: adminName,
+      email: email,
+      password: password,
+      requestedSchoolCode: requestedCode,
+      schoolCode: schoolCode,
+      plan: plan,
+      signupMode: signupMode,
+      billingPeriod: billingPeriod,
+      termsVersion: TERMS_VERSION,
+      termsAcceptedAt: new Date()
+    }
+  };
+}
+
+function reserveSignupRequest_(email, conflictMessage) {
   const cache = CacheService.getScriptCache();
   const key = `signup:${cacheKey_(email)}`;
-  if (cache.get(key)) return { ok: false, error: "A verification email was already sent. Please wait a few minutes before requesting another." };
+  const message = conflictMessage || "A verification email was already sent. Please wait a few minutes before requesting another.";
+  if (cache.get(key)) return { ok: false, error: message };
   const signupDate = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd");
   const counterKey = "SCHOOL_SIGNUP_DAILY_COUNTER";
   const properties = PropertiesService.getScriptProperties();
   const lock = LockService.getScriptLock();
   lock.waitLock(3000);
   try {
-    if (cache.get(key)) return { ok: false, error: "A verification email was already sent. Please wait a few minutes before requesting another." };
+    if (cache.get(key)) return { ok: false, error: message };
     const storedCounter = properties.getProperty(counterKey);
     let dailyCount = 0;
     if (storedCounter) {
@@ -7711,16 +7767,23 @@ function signupRequest_(body) {
   } finally {
     lock.releaseLock();
   }
+  return { ok: true, key: key };
+}
+
+function signupRequest_(body) {
+  const prepared = prepareSignupDetails_(body, null);
+  if (!prepared.ok) return prepared;
+  const signup = prepared.signup;
+  const reservation = reserveSignupRequest_(signup.email);
+  if (!reservation.ok) return reservation;
+  const cache = CacheService.getScriptCache();
+  const key = reservation.key;
   const code = String(Math.floor(100000 + Math.random() * 900000));
   try {
-    cache.put(`verify:${key}`, JSON.stringify({
-      schoolName: schoolName, adminName: adminName, email: email,
-      password: password, schoolCode: schoolCode, code: code, plan: plan,
-      signupMode: signupMode, billingPeriod: billingPeriod,
-      termsVersion: TERMS_VERSION, termsAcceptedAt: new Date()
-    }), 900);
+    signup.code = code;
+    cache.put(`verify:${key}`, JSON.stringify(signup), 900);
     sendAccountCodeEmail_(
-      email,
+      signup.email,
       "Verify your Clasten school account",
       "Use this code to verify your school account.",
       code
@@ -7730,23 +7793,10 @@ function signupRequest_(body) {
     cache.remove(key);
     throw error;
   }
-  return { ok: true, schoolCode: schoolCode, message: "We sent a verification code to your email address." };
+  return { ok: true, schoolCode: signup.schoolCode, message: "We sent a verification code to your email address." };
 }
 
-function verifySignup_(body) {
-  const email = String(body.email || "").trim().toLowerCase();
-  const key = `signup:${cacheKey_(email)}`;
-  const cache = CacheService.getScriptCache();
-  const pending = cache.get(`verify:${key}`);
-  if (!pending) return { ok: false, error: "The verification code expired. Start signup again." };
-  const signup = JSON.parse(pending);
-  const attemptsKey = `verify-attempts:${key}`;
-  const attempts = Number(cache.get(attemptsKey) || 0);
-  if (attempts >= 5) return { ok: false, error: "Too many incorrect verification attempts. Start signup again." };
-  if (String(body.code || "").trim() !== signup.code) {
-    cache.put(attemptsKey, String(attempts + 1), 900);
-    return { ok: false, error: "That verification code is incorrect." };
-  }
+function provisionSchoolSignup_(signup) {
   const properties = PropertiesService.getScriptProperties();
   const provisioningKey = `school-provisioning:${cacheKey_(signup.schoolCode)}`;
   const provisioningToken = Utilities.getUuid();
@@ -7778,17 +7828,13 @@ function verifySignup_(body) {
     provisioningLock.releaseLock();
   }
   if (existingTenant) {
-    if (String(existingTenant.adminEmail || "").toLowerCase() !== email) {
+    if (String(existingTenant.adminEmail || "").toLowerCase() !== signup.email) {
       return { ok: false, error: "That school code is now in use. Contact support to complete setup." };
     }
     updateTenant_(signup.schoolCode, {
       termsVersion: signup.termsVersion,
       termsAcceptedAt: signup.termsAcceptedAt
     });
-    const setupWarning = SCHOOL_DATA_EDIT_NOTICE;
-    cache.remove(`verify:${key}`);
-    cache.remove(attemptsKey);
-    cache.remove(key);
     return {
       ok: true,
       schoolCode: signup.schoolCode,
@@ -7796,7 +7842,7 @@ function verifySignup_(body) {
         ? "Your school account was already created. Sign in to pay for your selected plan and open your school workspace."
         : "Your school account was already created. Sign in with your school code and administrator account.",
       signupMode: signup.signupMode || "trial",
-      setupWarning: setupWarning
+      setupWarning: SCHOOL_DATA_EDIT_NOTICE
     };
   }
 
@@ -7807,7 +7853,7 @@ function verifySignup_(body) {
     "id", "name", "email", "password", "passwordHash", "passwordSalt", "role", "type",
     "jobRole", "department", "className", "childStudentId", "profilePicture"
   ]), {
-    id: email, name: signup.adminName, email: email, password: "",
+    id: signup.email, name: signup.adminName, email: signup.email, password: "",
     passwordHash: hashPassword_(signup.password, salt), passwordSalt: salt,
     role: "admin", type: "employee", jobRole: "", department: "",
     className: "", childStudentId: "", profilePicture: ""
@@ -7815,7 +7861,7 @@ function verifySignup_(body) {
   upsertTenant_({
     tenantId: signup.schoolCode, schoolName: signup.schoolName,
     schoolCode: signup.schoolCode, spreadsheetId: spreadsheet.getId(),
-    adminEmail: email, plan: signup.plan, billingPeriod: signup.billingPeriod || "annual",
+    adminEmail: signup.email, plan: signup.plan, billingPeriod: signup.billingPeriod || "annual",
     subscriptionStatus: signup.signupMode === "paid" ? "pending_payment" : "trial",
     trialEndsAt: signup.signupMode === "paid" ? "" : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
     paidThrough: "", createdAt: new Date(),
@@ -7825,10 +7871,6 @@ function verifySignup_(body) {
     const reservation = JSON.parse(properties.getProperty(provisioningKey) || "{}");
     if (reservation.token === provisioningToken) properties.deleteProperty(provisioningKey);
   }
-  const setupWarning = SCHOOL_DATA_EDIT_NOTICE;
-  cache.remove(`verify:${key}`);
-  cache.remove(attemptsKey);
-  cache.remove(key);
   return {
     ok: true,
     schoolCode: signup.schoolCode,
@@ -7836,8 +7878,109 @@ function verifySignup_(body) {
       ? "School account created. Sign in to pay for your selected plan and open your school workspace."
       : "School account created. Sign in with your school code and administrator account.",
     signupMode: signup.signupMode || "trial",
-    setupWarning: setupWarning
+    setupWarning: SCHOOL_DATA_EDIT_NOTICE
   };
+}
+
+function verifySignup_(body) {
+  const email = String(body.email || "").trim().toLowerCase();
+  const key = `signup:${cacheKey_(email)}`;
+  const cache = CacheService.getScriptCache();
+  const pending = cache.get(`verify:${key}`);
+  if (!pending) return { ok: false, error: "The verification code expired. Start signup again." };
+  const signup = JSON.parse(pending);
+  const attemptsKey = `verify-attempts:${key}`;
+  const attempts = Number(cache.get(attemptsKey) || 0);
+  if (attempts >= 5) return { ok: false, error: "Too many incorrect verification attempts. Start signup again." };
+  if (String(body.code || "").trim() !== signup.code) {
+    cache.put(attemptsKey, String(attempts + 1), 900);
+    return { ok: false, error: "That verification code is incorrect." };
+  }
+  const result = provisionSchoolSignup_(signup);
+  if (!result.ok) return result;
+  cache.remove(`verify:${key}`);
+  cache.remove(attemptsKey);
+  cache.remove(key);
+  return result;
+}
+
+function googleSignupComplete_(body) {
+  const challenge = String(body.challenge || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(challenge)) {
+    return { ok: false, error: "Google signup verification expired. Start again with Google." };
+  }
+  const cache = CacheService.getScriptCache();
+  const challengeKey = `google-signup:${challenge}`;
+  const preparedKey = `google-signup-prepared:${challenge}`;
+  const processingKey = `google-signup-processing:${challenge}`;
+  const completedKey = `google-signup-complete:${challenge}`;
+  const completed = cache.get(completedKey);
+  if (completed) return JSON.parse(completed);
+
+  const identityJson = cache.get(challengeKey);
+  if (!identityJson) return { ok: false, error: "Google signup verification expired. Start again with Google." };
+  const identity = JSON.parse(identityJson);
+  let signup;
+  const preparedJson = cache.get(preparedKey);
+  if (preparedJson) {
+    const termsVersion = String(body.termsVersion || "").trim();
+    if (body.termsAccepted !== true || termsVersion !== TERMS_VERSION) {
+      return { ok: false, error: "Please review and accept the current Clasten terms before signing up." };
+    }
+    signup = JSON.parse(preparedJson);
+    if (String(body.schoolName || "").trim() !== signup.schoolName ||
+        String(body.adminName || "").trim() !== signup.adminName ||
+        normalizeSchoolCode_(body.schoolCode || body.schoolName) !== signup.requestedSchoolCode ||
+        String(body.plan || "standard").toLowerCase() !== signup.plan ||
+        String(body.signupMode || "trial").toLowerCase() !== signup.signupMode ||
+        String(body.billingPeriod || "annual") !== signup.billingPeriod) {
+      return { ok: false, error: "Your Google signup is already being completed. Restart Google signup to change these details." };
+    }
+  } else {
+    const prepared = prepareSignupDetails_(body, identity);
+    if (!prepared.ok) return prepared;
+    signup = prepared.signup;
+    cache.put(preparedKey, JSON.stringify(signup), 600);
+  }
+
+  const reservation = reserveSignupRequest_(signup.email, "A signup request is already in progress. Please wait a few minutes before trying again.");
+  if (!reservation.ok) return reservation;
+  if (cache.get(processingKey)) {
+    cache.remove(reservation.key);
+    return { ok: false, error: "School workspace setup is already in progress. Please wait, then try again." };
+  }
+  cache.put(processingKey, "1", 600);
+  try {
+    const provisioned = provisionSchoolSignup_(signup);
+    if (!provisioned.ok) {
+      cache.remove(processingKey);
+      cache.remove(reservation.key);
+      return provisioned;
+    }
+    const tenant = findTenant_(signup.schoolCode);
+    if (!tenant) throw new Error("The new school workspace could not be found after setup.");
+    requestSpreadsheetId = String(tenant.spreadsheetId);
+    ensureDefaultCampus_();
+    const account = findUserByEmail_(signup.email);
+    if (!account) throw new Error("The school administrator account could not be found after setup.");
+    const session = createLoginSession_(account, tenant, DEFAULT_CAMPUS_ID);
+    session.signupMode = signup.signupMode;
+    session.schoolCode = signup.schoolCode;
+    session.message = signup.signupMode === "paid"
+      ? "Your school is ready. Complete payment to activate the selected plan."
+      : "Your school trial is ready. Welcome to Clasten.";
+    session.setupWarning = provisioned.setupWarning || SCHOOL_DATA_EDIT_NOTICE;
+    cache.put(completedKey, JSON.stringify(session), 600);
+    cache.remove(challengeKey);
+    cache.remove(preparedKey);
+    cache.remove(processingKey);
+    cache.remove(reservation.key);
+    return session;
+  } catch (error) {
+    cache.remove(processingKey);
+    cache.remove(reservation.key);
+    throw error;
+  }
 }
 
 function requestPasswordReset_(body) {
