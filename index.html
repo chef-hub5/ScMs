@@ -893,6 +893,105 @@
     .autopilot-workflows{border-top:1px solid var(--line);padding-top:18px}.autopilot-workflow-list{display:grid;gap:12px;margin-bottom:14px}.autopilot-workflow-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,1fr) auto;align-items:end;gap:10px;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}.autopilot-workflow-row .field{margin:0}.autopilot-workflow-options{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px}.autopilot-workflow-options[hidden]{display:none}.autopilot-workflow-options .field{min-width:130px}.autopilot-workflow-toggle{display:flex;align-items:center;gap:7px;min-height:40px;font-size:12px;font-weight:700}
     .intel-unavailable{padding:14px;border:1px dashed #cbd6e5;border-radius:10px;color:var(--muted);background:#f8fafd;font-size:12px;line-height:1.5}
     @media(max-width:720px){.intel-hero{display:block!important}.intel-hero>.actions{margin-top:16px}.intel-panels{grid-template-columns:1fr}.intel-followup{grid-template-columns:1fr}.intel-followup .field.full,.intel-followup-actions{grid-column:auto}.intel-bar-row{grid-template-columns:minmax(75px,1fr) minmax(70px,1.5fr) 42px}.autopilot-workflow-row{grid-template-columns:1fr}.autopilot-workflow-options{grid-column:auto}}
+    @media(max-width:850px){
+      .app>.topbar{
+        height:64px;
+        min-height:64px;
+        display:grid;
+        grid-template-columns:40px minmax(0,1fr) auto;
+        align-items:center;
+        gap:8px;
+        padding:8px 12px;
+        overflow:visible;
+      }
+      .app>.topbar>.menu-toggle{grid-column:1;grid-row:1}
+      .app>.topbar>.logo{display:none}
+      .app>.topbar>.school-switcher{
+        grid-column:2;
+        grid-row:1;
+        display:flex;
+        max-width:none;
+        width:100%;
+        min-width:0;
+        border-left:0;
+        padding-left:0;
+      }
+      .app>.topbar>.school-switcher strong{
+        max-width:100%;
+        width:100%;
+        font-size:14px;
+      }
+      .app>.topbar>.top-actions{
+        grid-column:3;
+        grid-row:1;
+        width:auto;
+        margin-left:0;
+        gap:6px;
+        flex-wrap:nowrap;
+        justify-content:flex-end;
+      }
+      .app>.topbar .app-back-button,
+      .app>.topbar #campusSwitcher,
+      .app>.topbar .header-clock,
+      .app>.topbar .period-controls,
+      .app>.topbar #globalSearch,
+      .app>.topbar #helpBtn{display:none!important}
+      .app>.topbar .notification-wrap{display:none}
+      .app>.topbar .account-menu-trigger{min-height:40px;padding:2px 5px;border:0}
+      .app>.topbar .account-menu-trigger .user-name,
+      .app>.topbar .account-menu-trigger .account-menu-caret{display:none}
+      .app>.topbar .profile-avatar{width:38px;height:38px}
+      .app>.topbar .account-menu-panel{position:fixed;top:58px;right:12px}
+      .app>.nav{top:64px}
+    }
+    @media(max-width:760px){
+      #loginScreen.login-screen:not(.portal-mode) .landing-nav{
+        min-height:64px;
+        height:auto;
+        display:grid;
+        grid-template-columns:minmax(0,1fr) auto;
+        align-items:center;
+        gap:8px 10px;
+        padding:8px 12px;
+      }
+      #loginScreen.login-screen:not(.portal-mode) .landing-brand{
+        grid-column:1;
+        grid-row:1;
+      }
+      #loginScreen.login-screen:not(.portal-mode) .landing-nav-actions{
+        grid-column:2;
+        grid-row:1;
+        margin-left:0;
+        gap:5px;
+      }
+      #loginScreen.login-screen:not(.portal-mode) .landing-theme-toggle,
+      #loginScreen.login-screen:not(.portal-mode) .landing-nav-actions [data-landing-auth="paid"]{display:none}
+      #loginScreen.login-screen:not(.portal-mode) .landing-nav-actions .landing-login,
+      #loginScreen.login-screen:not(.portal-mode) .landing-nav-actions .landing-start{
+        min-height:36px;
+        padding:0 9px;
+        font-size:10px;
+      }
+      #loginScreen.login-screen:not(.portal-mode) .landing-links{
+        grid-column:1/-1;
+        grid-row:2;
+        width:100%;
+        order:initial;
+        display:flex;
+        justify-content:flex-start;
+        gap:18px;
+        padding:6px 2px 1px;
+        border-top:1px solid #e4e8ef;
+        overflow-x:auto;
+        white-space:nowrap;
+        scrollbar-width:none;
+      }
+      #loginScreen.login-screen:not(.portal-mode) .landing-links::-webkit-scrollbar{display:none}
+    }
+    @media(max-width:390px){
+      #loginScreen.login-screen:not(.portal-mode) .landing-nav-actions [data-landing-auth="login"]{display:none}
+      #loginScreen.login-screen:not(.portal-mode) .landing-nav-actions .landing-start{padding:0 8px}
+    }
   </style>
 </head>
 <body>
