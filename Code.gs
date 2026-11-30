@@ -134,6 +134,7 @@ function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents || "{}");
     action = String(body.action || (body.event ? "webhook" : "unknown"));
+    if (body.action === "logout") return json_(revokeLoginSession_(body.authToken));
     if (body.event === "charge.success" && body.data && body.data.reference) {
       const cachedPayment = CacheService.getScriptCache().get(`pay:${body.data.reference}`);
       if (cachedPayment) {
@@ -151,12 +152,15 @@ function doPost(e) {
       return json_({ ok: true, ignored: true });
     }
     if (body.action === "verifySchoolFeePayment") {
+      const authContext = getSessionContext_(body.authToken);
+      const sameTenant = authContext &&
+        normalizeSchoolCode_(authContext.session.tenantId) === normalizeSchoolCode_(body.tenant);
+      const role = String(authContext && authContext.account.role || "").toLowerCase();
+      if (!sameTenant || !["admin", "parent"].includes(role)) {
+        return json_({ ok: false, error: "Your session has expired or is not authorized for this payment." });
+      }
       const result = verifySchoolFeePayment_(body.reference, body.tenant);
       if (result.payment) {
-        const authContext = getSessionContext_(body.authToken);
-        const role = String(authContext && authContext.account.role || "").toLowerCase();
-        const sameTenant = authContext &&
-          normalizeSchoolCode_(authContext.session.tenantId) === normalizeSchoolCode_(body.tenant);
         const sameParent = role === "parent" &&
           String(authContext.account.email || "").trim().toLowerCase() ===
             String(result.payment.parentEmail || "").trim().toLowerCase();
@@ -169,6 +173,12 @@ function doPost(e) {
     }
     if (["cbtStart", "cbtResume", "cbtSave", "cbtSubmit", "cbtResult", "cbtIntegrity"].includes(body.action)) {
       return json_(handlePublicCbtAction_(body));
+    }
+    if (body.action === "sessionStatus") {
+      const sessionContext = getSessionContext_(body.authToken);
+      return json_(sessionContext
+        ? { ok: true, expiresAt: sessionContext.session.expiresAt }
+        : { ok: false, error: "Your session has expired. Sign in again." });
     }
     if (body.action === "signupRequest") return json_(signupRequest_(body));
     if (body.action === "verifySignup") return json_(verifySignup_(body));
@@ -1176,15 +1186,27 @@ function getCbtCandidateResult_(body, exam) {
   }
   const studentId = String(body.studentId || "").trim();
   const codeHash = hashAdmissionToken_(String(body.accessCode || "").trim().toUpperCase());
+  const cache = CacheService.getScriptCache();
+  const candidateLimitKey = `cbt-result-candidate:${cacheKey_(`${exam.id}:${studentId.toLowerCase()}`)}`;
+  const examLimitKey = `cbt-result-exam:${cacheKey_(`${body.schoolCode || ""}:${exam.id}`)}`;
+  if (authFailureCount_(candidateLimitKey) >= 5 || authFailureCount_(examLimitKey) >= 30) {
+    return { ok: false, error: "Too many result-code attempts. Wait 15 minutes before trying again." };
+  }
   const code = cbtRows_(CBT_CODES_SHEET, CBT_CODE_HEADERS).find(item =>
     String(item.examId) === String(exam.id) &&
     String(item.studentId).toLowerCase() === studentId.toLowerCase() &&
     String(item.codeHash) === codeHash && !item.revokedAt
   );
+  if (!code) {
+    recordAuthFailure_(candidateLimitKey, 900);
+    recordAuthFailure_(examLimitKey, 900);
+    return { ok: false, error: "No released result was found for these details." };
+  }
+  clearAuthFailures_(candidateLimitKey);
   const attempt = cbtRows_(CBT_ATTEMPT_SHEET, CBT_ATTEMPT_HEADERS).find(item =>
     String(item.examId) === String(exam.id) && String(item.studentId).toLowerCase() === studentId.toLowerCase()
   );
-  if (!code || !attempt || String(attempt.status) === "in_progress") {
+  if (!attempt || String(attempt.status) === "in_progress") {
     return { ok: false, error: "No released result was found for these details." };
   }
   return { ok: true, score: Number(attempt.score) || 0, maxScore: Number(attempt.maxScore) || 0, status: attempt.status };
@@ -3149,10 +3171,14 @@ function googleLogin_(body) {
 }
 
 function login_(body) {
+  const email = String(body.email || "").toLowerCase().trim();
+  const loginRateKey = authFailureCacheKey_("password-login", email);
+  if (authFailureCount_(loginRateKey) >= 8) {
+    return { ok: false, error: "Too many sign-in attempts. Wait 10 minutes and try again." };
+  }
   const tenant = findTenant_(body.schoolCode);
   if (!tenant) return { ok: false, error: "School code not found. Check the code or contact your school." };
   requestSpreadsheetId = String(tenant.spreadsheetId);
-  const email = String(body.email || "").toLowerCase().trim();
   const password = String(body.password || "");
   ensureHeaders_(USERS, ["sessionVersion"]);
   const users = readRows_(USERS);
@@ -3160,23 +3186,28 @@ function login_(body) {
     String(row.email || "").toLowerCase().trim() === email
   ).pop();
 
-  const passwordValid = Boolean(password) && account && account.passwordHash
-    ? hashPassword_(password, String(account.passwordSalt || "")) === String(account.passwordHash)
-    : Boolean(password) && account && String(account.password) === password;
+  if (account && account.password) {
+    if (!account.passwordHash) {
+      const salt = Utilities.getUuid();
+      account.passwordHash = hashPassword_(String(account.password), salt);
+      account.passwordSalt = salt;
+    }
+    account.password = "";
+    const accountIndex = users.indexOf(account);
+    if (accountIndex >= 0) {
+      writeRecord_(ensureHeaders_(USERS, [
+        "id", "name", "email", "password", "passwordHash", "passwordSalt", "role", "type",
+        "jobRole", "department", "className", "childStudentId", "profilePicture", "sessionVersion"
+      ]), accountIndex + 2, account);
+    }
+  }
+  const passwordValid = Boolean(password && account && account.passwordHash) &&
+    hashPassword_(password, String(account.passwordSalt || "")) === String(account.passwordHash);
   if (!passwordValid) {
+    recordAuthFailure_(loginRateKey, 600);
     return { ok: false, error: "Incorrect email or password." };
   }
-  if (!account.passwordHash) {
-    if (password.length < 12) return { ok: false, error: "This account needs a password reset before it can be used securely. Contact your school administrator." };
-    const salt = Utilities.getUuid();
-    account.password = "";
-    account.passwordSalt = salt;
-    account.passwordHash = hashPassword_(password, salt);
-    writeRecord_(ensureHeaders_(USERS, [
-      "id", "name", "email", "password", "passwordHash", "passwordSalt", "role", "type",
-      "jobRole", "department", "className", "childStudentId", "profilePicture"
-    ]), users.findIndex(row => String(row.email || "").toLowerCase().trim() === email) + 2, account);
-  }
+  clearAuthFailures_(loginRateKey);
 
   account.email = email;
   const role = String(account.role || "").trim().toLowerCase();
@@ -3363,10 +3394,12 @@ function createLoginSession_(account, tenant, activeCampusId, campusPinSetupRequ
   account.isCampusOwner = isCampusOwner;
   const ownerAccount = isCampusOwner ? account : findUserByEmail_(tenant.adminEmail);
   const authToken = Utilities.getUuid();
+  const expiresAt = Date.now() + 21600 * 1000;
   CacheService.getScriptCache().put(`session:${authToken}`, JSON.stringify({
     email: String(account.email || "").trim().toLowerCase(),
     tenantId: tenant.tenantId,
     spreadsheetId: tenant.spreadsheetId,
+    expiresAt: expiresAt,
     authVersion: Number(account.sessionVersion) || 0,
     campusId: activeCampusId,
     subscriptionStatus: tenant.subscriptionStatus,
@@ -3375,6 +3408,7 @@ function createLoginSession_(account, tenant, activeCampusId, campusPinSetupRequ
   }), 21600);
   return {
     ok: true, user: account, authToken: authToken,
+    expiresAt: expiresAt,
     schoolName: tenant.schoolName, tenantId: tenant.tenantId,
     subscriptionStatus: tenant.subscriptionStatus,
     accessActive: isSubscriptionUsable_(tenant),
@@ -3389,6 +3423,29 @@ function createLoginSession_(account, tenant, activeCampusId, campusPinSetupRequ
     activeCampusId: activeCampusId || DEFAULT_CAMPUS_ID,
     campusPinSetupRequired: campusPinSetupRequired === true
   };
+}
+
+function revokeLoginSession_(token) {
+  const authToken = String(token || "").trim();
+  if (authToken) CacheService.getScriptCache().remove(`session:${authToken}`);
+  return { ok: true };
+}
+
+function authFailureCacheKey_(purpose, identity) {
+  return `authfail:${cacheKey_(`${purpose}:${String(identity || "").trim().toLowerCase()}`)}`;
+}
+
+function authFailureCount_(key) {
+  return Number(CacheService.getScriptCache().get(key)) || 0;
+}
+
+function recordAuthFailure_(key, ttlSeconds) {
+  const cache = CacheService.getScriptCache();
+  cache.put(key, String(authFailureCount_(key) + 1), ttlSeconds);
+}
+
+function clearAuthFailures_(key) {
+  CacheService.getScriptCache().remove(key);
 }
 
 function employeeHasPermission_(employee, permission) {
@@ -6601,13 +6658,16 @@ function saveRecord_(body, accountSaved = false) {
       delete recordData.password;
       delete recordData.passport;
       const updated = writeSchoolRecord_(type, recordData);
+      const updatedStudents = existingStudent
+        ? students.map(student => String(student.id) === id ? recordData : student)
+        : students.concat(recordData);
       logAudit_(actor, updated ? "updated record" : "created record", type, id, existingStudent || null, recordData);
       return {
         ok: true,
         updated: updated,
         record: recordData,
         studentUsage: {
-          activeStudents: activeStudentCount_(readSchoolRecords_("student")),
+          activeStudents: activeStudentCount_(updatedStudents),
           studentLimit: studentLimitForPlan_(tenant.plan),
           campusCount: readSchoolRecords_("campus").length
         }
@@ -7830,9 +7890,11 @@ function startSchoolFeePayment_(body, tenant) {
     return { ok: false, error: "The parent or student details are incomplete. Contact the school." };
   }
 
-  const returnUrl = String(body.returnUrl || "").trim().replace(/[?#].*$/, "");
-  if (!/^https?:\/\/[^/?#]+(?:\/[^?#]*)?$/i.test(returnUrl)) {
-    return { ok: false, error: "The school website return address is invalid. Reopen the school portal and try again." };
+  let returnUrl;
+  try {
+    returnUrl = approvedPaymentReturnUrl_(body.returnUrl);
+  } catch (error) {
+    return { ok: false, error: error.message };
   }
   const attempts = ensureHeaders_(SCHOOL_FEE_ATTEMPTS, [
     "reference", "tenantId", "studentId", "studentName", "parentName",
@@ -8941,17 +9003,35 @@ function findUserByEmail_(email) {
 }
 
 function getSessionContext_(token) {
-  const raw = CacheService.getScriptCache().get(`session:${String(token || "")}`);
+  const cache = CacheService.getScriptCache();
+  const sessionKey = `session:${String(token || "")}`;
+  const raw = cache.get(sessionKey);
   if (!raw) return null;
   try {
     const session = JSON.parse(raw);
     if (!session.email || !session.spreadsheetId || !session.tenantId) return null;
-    requestSpreadsheetId = session.spreadsheetId;
+    const expiresAt = Number(session.expiresAt);
+    if (!Number.isFinite(expiresAt) || expiresAt <= 0 || Date.now() >= expiresAt) {
+      cache.remove(sessionKey);
+      return null;
+    }
+    const tenant = findTenant_(session.tenantId);
+    if (!tenant ||
+        normalizeSchoolCode_(tenant.tenantId) !== normalizeSchoolCode_(session.tenantId) ||
+        String(tenant.spreadsheetId || "") !== String(session.spreadsheetId || "")) {
+      cache.remove(sessionKey);
+      return null;
+    }
+    requestSpreadsheetId = String(tenant.spreadsheetId);
     const account = findUserByEmail_(session.email);
-    if (!account || (Number(session.authVersion) || 0) !== (Number(account.sessionVersion) || 0)) return null;
+    if (!account || (Number(session.authVersion) || 0) !== (Number(account.sessionVersion) || 0)) {
+      cache.remove(sessionKey);
+      return null;
+    }
     return { session: session, account: account };
   } catch (error) {
     console.error(`Invalid session cache entry: ${error.message}`);
+    cache.remove(sessionKey);
     return null;
   }
 }
@@ -10065,10 +10145,7 @@ function startSubscription_(body, tenantId) {
       isSubscriptionUsable_(tenant)) {
     throw new Error("This subscription plan is already active. Choose a different plan to avoid another payment.");
   }
-  const returnUrl = String(body.returnUrl || "").trim().replace(/[?#].*$/, "");
-  if (!/^https?:\/\/[^/?#]+(?:\/[^?#]*)?$/i.test(returnUrl)) {
-    throw new Error("The school website return address is invalid. Reopen the school website and try again.");
-  }
+  const returnUrl = approvedPaymentReturnUrl_(body.returnUrl);
   let plan, amount, annualDiscountApplied = false, reservationToken = "";
   const paymentLock = LockService.getScriptLock();
   paymentLock.waitLock(10000);
@@ -10081,6 +10158,7 @@ function startSubscription_(body, tenantId) {
           CacheService.getScriptCache().get(annualDiscountReservationKey_(tenantId))) {
         throw new Error("A first-year annual discount checkout is already in progress for this school. Complete it or wait for it to expire before trying again.");
       }
+
     }
     plan = getPlans_({ annualDiscountEligible: annualDiscountEligible }).find(item => item.id === planId);
     amount = period === "per_term" ? plan && plan.perTermPrice : plan && plan.annualPrice;
@@ -10127,6 +10205,22 @@ function startSubscription_(body, tenantId) {
     clearAnnualDiscountReservation_(tenantId, reservationToken);
     throw error;
   }
+}
+
+function approvedPaymentReturnUrl_(value) {
+  const candidate = String(value || "").trim();
+  const match = candidate.match(/^(https:\/\/[^/?#]+)(\/[^?#]*)?(?:[?#].*)?$/i);
+  if (!match || /@/.test(match[1])) {
+    throw new Error("The payment return address must use an approved HTTPS school website.");
+  }
+  const configuredOrigins = String(
+    PropertiesService.getScriptProperties().getProperty("APPROVED_PAYMENT_RETURN_ORIGINS") || ""
+  ).split(",").map(origin => origin.trim().replace(/\/+$/, "").toLowerCase()).filter(Boolean);
+  const origin = match[1].toLowerCase();
+  if (!configuredOrigins.length || !configuredOrigins.includes(origin)) {
+    throw new Error("Payment return origins are not configured for this website. Contact the school administrator.");
+  }
+  return `${match[1]}${match[2] || ""}`;
 }
 
 function verifySubscriptionPayment_(reference, tenantId) {
