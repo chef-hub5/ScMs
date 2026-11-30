@@ -9951,11 +9951,29 @@ function getPlans_(options) {
     "Student, employee, and parent records",
     "Attendance tracking",
     "Academic, term, and school calendar management",
-    "Parent dashboards and linked student information",
-    "Admissions applications, placements, and enrollment"
+    "Parent Connect: linked-child information, messages, and attendance updates",
+    "Admissions applications, placements, and enrollment",
+    "Student Success Radar with attendance follow-up",
+    "Autopilot attendance follow-ups and owner operations digest"
   ];
   const feeFeatures = commonFeatures.slice();
-  feeFeatures[1] = "Attendance tracking, fee invoices, and Paystack payments";
+  feeFeatures[1] = "Attendance tracking and school fee management with Paystack payments";
+  feeFeatures.push(
+    "Parent Connect fee invoices, balances, and payment receipts",
+    "Autopilot overdue-fee reminders"
+  );
+  const enterpriseFeatures = feeFeatures.map(feature =>
+    feature === "Student Success Radar with attendance follow-up"
+      ? "Student Success Radar with attendance and grade-trend follow-up"
+      : feature
+  );
+  enterpriseFeatures.push(
+    "Parent Connect published report cards",
+    "Clasten Intelligence analytics, campus-scoped alerts, follow-up tracking, and AI Q&A",
+    "Command Centre campus comparisons",
+    "Student Success Predictor staff-review signals",
+    "PDF and Excel Intelligence exports"
+  );
   return [
     {
       id: "basic",
@@ -9975,10 +9993,10 @@ function getPlans_(options) {
       id: "enterprise",
       name: "Enterprise",
       description: "For growing school groups: unlimited active students, multiple campuses, report cards, school-wide announcements, advanced CBT exams, and printable ID cards under one school subscription.",
-      features: feeFeatures.concat([
+      features: enterpriseFeatures.concat([
         "Multiple campuses",
         "Unlimited active students",
-        "Student report cards",
+        "Teacher grade entry, administrator review, report cards, and grading scales",
         "School-wide announcements",
         "CBT exams with question banks, timed attempts, scoring, written marking, and controlled result release",
         "Printable and reissuable student and employee ID cards"
