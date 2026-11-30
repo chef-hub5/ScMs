@@ -10,6 +10,7 @@ const SUBSCRIPTION_PAYMENTS = "Subscription Payments";
 const CONTACT_MESSAGES = "Contact Messages";
 const SUPPORT_FEEDBACK = "Support Feedback";
 const DEFAULT_CAMPUS_ID = "campus-default";
+const AUTOPILOT_SETTINGS_PREFIX = "CLASTEN_AUTOPILOT_";
 const CBT_EXAMS_SHEET = "CBT Exams";
 const CBT_CODES_SHEET = "CBT Access Codes";
 const CBT_ATTEMPTS_SHEET = "CBT Attempts";
@@ -41,12 +42,18 @@ const RECORD_SHEETS = {
   gradeScale: "Grading Scales",
   gradeEntry: "Teacher Grade Entries",
   followUp: "Student Follow-ups",
+  studentConcern: "Student Welfare Cases",
   fee: "Fees",
   feeInvoice: "Fee Invoices",
   feePlan: "Fee Types",
   event: "Calendar",
   announcement: "Inbox"
 };
+const STUDENT_WELFARE_HEADERS = [
+  "id", "campusId", "studentId", "studentName", "className", "category", "severity",
+  "incidentDate", "details", "recommendedAction", "status", "createdAt", "createdByEmail",
+  "updatedAt", "updatedByEmail", "resolvedAt", "resolutionNotes"
+];
 const SYSTEM_SHEETS = ["Dashboard", "Reports"];
 const TERMS_VERSION = "scholaro-terms-v4";
 const SCHOOL_DATA_EDIT_NOTICE = "Manage school records through Clasten. Changes made directly in Google Sheets will not synchronize with Clasten.";
@@ -227,7 +234,10 @@ function doPost(e) {
     const actorRole = String(body.authUser.role || body.authUser.type || "").toLowerCase();
     if (actorRole === "admin" && !isSchoolOwnerAdmin_(body.authUser, tenant)) {
       const assignedCampusId = String(body.authUser.campusId || "").trim();
-      const campuses = ensureDefaultCampus_();
+      const allCampuses = ensureDefaultCampus_();
+      const campuses = planSupportsFeature_(tenant.plan, "multiCampus")
+        ? allCampuses
+        : allCampuses.filter(campus => String(campus.id || "") === DEFAULT_CAMPUS_ID);
       if (!assignedCampusId || !campuses.some(campus => String(campus.id || "") === assignedCampusId)) {
         return json_({ ok: false, error: "This administrator is not assigned to an active campus. Contact the school owner." });
       }
@@ -235,7 +245,7 @@ function doPost(e) {
       if (requestedCampusId && requestedCampusId !== assignedCampusId) {
         return json_({ ok: false, error: "You are not authorized to access that campus." });
       }
-      const ownerOnlyActions = ["startSubscription", "schoolPaystackSettings", "saveSchoolPaystackSettings", "updateProfile", "getAuditLog", "inviteCampusAdmin", "saveUser", "completeBrandingSetup", "announcement", "editMessage", "deleteMessage"];
+      const ownerOnlyActions = ["startSubscription", "schoolPaystackSettings", "saveSchoolPaystackSettings", "updateProfile", "getAuditLog", "inviteCampusAdmin", "saveUser", "completeBrandingSetup", "announcement", "publishAnnouncement", "editMessage", "deleteMessage", "saveAutopilotSettings"];
       if (ownerOnlyActions.includes(String(body.action || ""))) {
         return json_({ ok: false, error: "Only the school owner can manage this school-wide setting." });
       }
@@ -249,7 +259,7 @@ function doPost(e) {
         body.record.campusId = assignedCampusId;
       }
     }
-    const readOnlyActions = ["getRecords", "messages", "markMessagesRead", "clearNotifications", "updateProfile", "updateNotificationPreferences", "subscription", "schoolPaystackSettings", "getAuditLog", "supportFeedback", "cbtListExams", "cbtListAttempts", "cbtListQuestionBank", "cbtGetExamForAuthor", "getIdCardRoster"];
+    const readOnlyActions = ["getRecords", "getIntelligence", "askIntelligence", "exportIntelligenceReport", "getStudentConcerns", "getCommandCentre", "getAutopilot", "messages", "markMessagesRead", "clearNotifications", "updateProfile", "updateNotificationPreferences", "subscription", "schoolPaystackSettings", "getAuditLog", "supportFeedback", "cbtListExams", "cbtListAttempts", "cbtListQuestionBank", "cbtGetExamForAuthor", "getIdCardRoster"];
     const cbtActions = ["cbtListExams", "cbtListAttempts", "cbtListQuestionBank", "cbtGetExamForAuthor", "cbtSaveQuestionBank", "cbtCreateExam", "cbtUpdateExam", "cbtDeleteExam", "cbtReviewExam", "cbtGenerateAccessCodes", "cbtMarkWritten", "cbtReleaseResults"];
     const requiredFeature = body.action === "getIdCardRoster" || body.action === "issueIdCards"
       ? "idCards"
@@ -276,6 +286,11 @@ function doPost(e) {
           return json_({ ok: false, error: "School announcements require the Enterprise plan. Upgrade the school plan to continue." });
         }
         return json_(saveAnnouncement_(body));
+      case "publishAnnouncement":
+        if (!planSupportsFeature_(tenant.plan, "announcements")) {
+          return json_({ ok: false, error: "School announcements require the Enterprise plan. Upgrade the school plan to continue." });
+        }
+        return json_(publishAnnouncement_(body));
       case "sendReportCard":
         if (!planSupportsFeature_(tenant.plan, "reportCards")) {
           return json_({ ok: false, error: "Student report cards require the Enterprise plan. Upgrade the school plan to continue." });
@@ -323,6 +338,45 @@ function doPost(e) {
         return json_(startSchoolFeePayment_(body, tenant));
       case "getRecords":
         return json_(getRecords_(body));
+      case "getIntelligence":
+        if (!planSupportsFeature_(tenant.plan, "intelligence")) {
+          return json_({ ok: false, error: "Clasten Intelligence requires the Enterprise plan. Upgrade the school plan to continue." });
+        }
+        return json_(getIntelligence_(body));
+      case "askIntelligence":
+        if (!planSupportsFeature_(tenant.plan, "intelligence")) {
+          return json_({ ok: false, error: "Clasten Intelligence requires the Enterprise plan. Upgrade the school plan to continue." });
+        }
+        return json_(askIntelligence_(body));
+      case "exportIntelligenceReport":
+        if (!planSupportsFeature_(tenant.plan, "intelligence")) {
+          return json_({ ok: false, error: "Clasten Intelligence exports require the Enterprise plan." });
+        }
+        return json_(exportIntelligenceReport_(body));
+      case "getStudentConcerns":
+        if (!planSupportsFeature_(tenant.plan, "intelligence")) {
+          return json_({ ok: false, error: "Student welfare records require Enterprise Clasten Intelligence access." });
+        }
+        return json_(getStudentConcerns_(body));
+      case "saveStudentConcern":
+      case "resolveStudentConcern":
+        if (!planSupportsFeature_(tenant.plan, "intelligence")) {
+          return json_({ ok: false, error: "Student welfare records require Enterprise Clasten Intelligence access." });
+        }
+        return json_(body.action === "saveStudentConcern"
+          ? saveStudentConcern_(body)
+          : resolveStudentConcern_(body));
+      case "getCommandCentre":
+        if (!planSupportsFeature_(tenant.plan, "multiCampus")) {
+          return json_({ ok: false, error: "Command Centre requires the Enterprise plan's multi-campus access." });
+        }
+        return json_(getCommandCentre_(body));
+      case "getAutopilot":
+        return json_(getAutopilot_(body));
+      case "saveAutopilotSettings":
+        return json_(saveAutopilotSettings_(body));
+      case "runAutopilot":
+        return json_(runAutopilot_(body));
       case "cbtListExams":
         return json_(listCbtExams_(body));
       case "cbtGetExamForAuthor":
@@ -2355,7 +2409,7 @@ function inviteEmployee_(body) {
     : String(input.permissions || "").split(/[,|]/))
     .map(permission => String(permission || "").trim())
     .filter((permission, index, values) => permission && values.indexOf(permission) === index);
-  if (permissions.some(permission => !["fees", "grades"].includes(permission))) {
+  if (permissions.some(permission => !["fees", "grades", "intelligence", "welfare"].includes(permission))) {
     return { ok: false, error: "Choose only supported employee permissions." };
   }
   const subjects = String(input.subjects || "").split(/[,;\n]/).map(subject => subject.trim()).filter(Boolean).join(", ");
@@ -3345,6 +3399,1698 @@ function employeeHasPermission_(employee, permission) {
   return permissions.includes(permission);
 }
 
+function studentWelfareAccess_(body) {
+  const account = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  const role = String(account.role || account.type || "").trim().toLowerCase();
+  const campuses = ensureDefaultCampus_();
+  if (role === "admin") {
+    const owner = isSchoolOwnerAdmin_(account, tenant);
+    const assignedCampusId = owner ? "" : String(account.campusId || "").trim();
+    if (!owner && !campuses.some(campus => String(campus.id || "") === assignedCampusId)) {
+      return { error: "This administrator is not assigned to an available campus." };
+    }
+    const campusId = validatedCampusId_(tenant, body.campusId || assignedCampusId || DEFAULT_CAMPUS_ID);
+    if (!campusId) return { error: "That campus is not available in this school workspace." };
+    if (!planSupportsFeature_(tenant.plan, "multiCampus") && campusId !== DEFAULT_CAMPUS_ID) {
+      return { error: "This school plan does not include access to additional campuses." };
+    }
+    if (!owner && campusId !== assignedCampusId) {
+      return { error: "You are not authorized to access welfare records for that campus." };
+    }
+    return { role: role, account: account, campusId: campusId, isOwner: owner, canResolve: true };
+  }
+  if (role !== "employee") return { error: "Student welfare records are available only to authorized school staff." };
+  const employee = readSchoolRecords_("employee").find(item =>
+    String(item.email || "").trim().toLowerCase() === String(account.email || "").trim().toLowerCase()
+  );
+  if (!employee || !employeeHasPermission_(employee, "welfare")) {
+    return { error: "Your employee account is not authorized to view student welfare records." };
+  }
+  const isTeacher = /teacher/i.test(String(employee.role || employee.jobRole || account.jobRole || ""));
+  const teacherClass = isTeacher ? String(employee.className || "").trim() : "";
+  if (isTeacher && !teacherClass) {
+    return { error: "Your teacher account must be assigned to a class before accessing student welfare records." };
+  }
+  const campusId = effectiveCampusId_(employee);
+  if (!planSupportsFeature_(tenant.plan, "multiCampus") && campusId !== DEFAULT_CAMPUS_ID) {
+    return { error: "This school plan does not include access to additional campuses." };
+  }
+  if (body.campusId && String(body.campusId) !== campusId) {
+    return { error: "You are not authorized to access welfare records for that campus." };
+  }
+  return {
+    role: role,
+    account: account,
+    employee: employee,
+    campusId: campusId,
+    teacherClass: teacherClass,
+    canResolve: false
+  };
+}
+
+function getStudentConcerns_(body) {
+  const access = studentWelfareAccess_(body);
+  if (access.error) return { ok: false, error: access.error };
+  const teacherClass = access.teacherClass;
+  const category = String(body.category || "").trim();
+  const status = String(body.status || "").trim().toLowerCase();
+  const dateFrom = String(body.dateFrom || "").trim();
+  const dateTo = String(body.dateTo || "").trim();
+  const className = String(body.className || "").trim().slice(0, 100);
+  if ((dateFrom && !isValidDateKey_(dateFrom)) || (dateTo && !isValidDateKey_(dateTo)) ||
+      dateFrom && dateTo && dateFrom > dateTo) {
+    return { ok: false, error: "Choose a valid welfare-case date range." };
+  }
+  const offset = Math.max(0, Math.min(100000, Math.floor(Number(body.offset) || 0)));
+  const limit = Math.max(1, Math.min(100, Math.floor(Number(body.limit) || 50)));
+  const records = readSchoolRecords_("studentConcern").filter(item =>
+    effectiveCampusId_(item) === access.campusId &&
+    (!teacherClass || String(item.className || "").trim() === teacherClass) &&
+    (!className || String(item.className || "").trim() === className) &&
+    (!category || String(item.category || "") === category) &&
+    (!dateFrom || String(item.incidentDate || "").slice(0, 10) >= dateFrom) &&
+    (!dateTo || String(item.incidentDate || "").slice(0, 10) <= dateTo) &&
+    (!status || String(item.status || "").trim().toLowerCase() === status)
+  ).sort((left, right) =>
+    String(right.incidentDate || right.createdAt || "").localeCompare(String(left.incidentDate || left.createdAt || ""))
+  );
+  return {
+    ok: true,
+    campusId: access.campusId,
+    cases: records.slice(offset, offset + limit),
+    count: records.length,
+    offset: offset,
+    nextOffset: Math.min(offset + limit, records.length),
+    hasMore: offset + limit < records.length,
+    canResolve: access.canResolve
+  };
+}
+
+function saveStudentConcern_(body) {
+  const access = studentWelfareAccess_(body);
+  if (access.error) return { ok: false, error: access.error };
+  const input = body.record && typeof body.record === "object" ? body.record : {};
+  const studentId = String(input.studentId || "").trim();
+  const category = String(input.category || "").trim();
+  const severity = String(input.severity || "").trim();
+  const incidentDate = String(input.incidentDate || "").trim();
+  const details = String(input.details || "").trim();
+  const recommendedAction = String(input.recommendedAction || "").trim();
+  if (!studentId || studentId.length > 100) return { ok: false, error: "Enter a valid student ID." };
+  if (!["Behavior", "Welfare", "Safeguarding"].includes(category)) {
+    return { ok: false, error: "Choose Behavior, Welfare, or Safeguarding as the case category." };
+  }
+  if (!["Low", "Medium", "High"].includes(severity)) {
+    return { ok: false, error: "Choose Low, Medium, or High case severity." };
+  }
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  if (!isValidDateKey_(incidentDate) || incidentDate > today) {
+    return { ok: false, error: "Enter a valid incident date that is not in the future." };
+  }
+  if (!details || details.length > 2000 || recommendedAction.length > 1000) {
+    return { ok: false, error: "Enter case details (up to 2,000 characters) and a recommended action (up to 1,000 characters)." };
+  }
+  const student = readSchoolRecords_("student").find(item =>
+    String(item.studentId || "").trim() === studentId &&
+    effectiveCampusId_(item) === access.campusId &&
+    isActiveStudent_(item)
+  );
+  if (!student) return { ok: false, error: "That active student ID is not available in your assigned campus." };
+  if (access.teacherClass && String(student.className || "").trim() !== access.teacherClass) {
+    return { ok: false, error: "You may only record a welfare case for a student in your assigned class." };
+  }
+  const record = {
+    id: `welfare-${Utilities.getUuid()}`,
+    campusId: access.campusId,
+    studentId: studentId,
+    studentName: `${student.firstName || ""} ${student.lastName || ""}`.trim(),
+    className: String(student.className || ""),
+    category: category,
+    severity: severity,
+    incidentDate: incidentDate,
+    details: details,
+    recommendedAction: recommendedAction,
+    status: "Open",
+    createdAt: new Date().toISOString(),
+    createdByEmail: String(access.account.email || "").trim().toLowerCase()
+  };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    writeSchoolRecord_("studentConcern", record);
+  } finally {
+    lock.releaseLock();
+  }
+  logAudit_(access.account, "created confidential student welfare case", "studentConcern", record.id, null, {
+    category: category, severity: severity, status: record.status
+  });
+  return { ok: true, record: record };
+}
+
+function resolveStudentConcern_(body) {
+  const access = studentWelfareAccess_(body);
+  if (access.error) return { ok: false, error: access.error };
+  if (!access.canResolve) return { ok: false, error: "Only a school administrator can update or resolve a welfare case." };
+  const id = String(body.caseId || "").trim();
+  const status = String(body.status || "").trim();
+  const resolutionNotes = String(body.resolutionNotes || "").trim();
+  if (!id || !["In Review", "Resolved"].includes(status) || resolutionNotes.length > 1000) {
+    return { ok: false, error: "Choose In Review or Resolved and enter resolution notes up to 1,000 characters." };
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let record;
+  try {
+    record = readSchoolRecords_("studentConcern").find(item =>
+      String(item.id || "") === id && effectiveCampusId_(item) === access.campusId
+    );
+    if (!record) return { ok: false, error: "That welfare case is not available in this campus." };
+    if (String(record.status || "").toLowerCase() === "resolved") {
+      return { ok: false, error: "This case is already resolved. Refresh the case list." };
+    }
+    const before = { status: record.status, category: record.category, severity: record.severity };
+    record.status = status;
+    record.resolutionNotes = resolutionNotes;
+    record.updatedAt = new Date().toISOString();
+    record.updatedByEmail = String(access.account.email || "").trim().toLowerCase();
+    if (status === "Resolved") record.resolvedAt = record.updatedAt;
+    writeSchoolRecord_("studentConcern", record);
+    logAudit_(access.account, status === "Resolved" ? "resolved student welfare case" : "updated student welfare case", "studentConcern", id, before, {
+      status: status, category: record.category, severity: record.severity
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, record: record };
+}
+
+function intelligencePeriodRank_(value) {
+  const term = String(value || "").toLowerCase();
+  const termRank = /first|term\s*1|\b1st\b/.test(term) ? 1
+    : /second|term\s*2|\b2nd\b/.test(term) ? 2
+      : /third|term\s*3|\b3rd\b/.test(term) ? 3 : 0;
+  const year = Number((String(value || "").match(/\d{4}/) || [])[0] || 0);
+  return year * 10 + termRank;
+}
+
+function intelligenceSubjectScores_(text) {
+  return String(text || "").split(/\r?\n/).map(line => {
+    const match = line.trim().match(/^(.+?)\s*(?::|\s+[–—-]\s+)\s*(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+(?:\.\d+)?))?\s*%?$/);
+    if (!match) return null;
+    const score = match[3] ? Number(match[2]) / Number(match[3]) * 100 : Number(match[2]);
+    return Number.isFinite(score) && score >= 0 && score <= 100 && (!match[3] || Number(match[3]) > 0)
+      ? { subject: String(match[1]).trim(), score: score }
+      : null;
+  }).filter(Boolean);
+}
+
+function getIntelligence_(body, sharedCache, internalAssistant) {
+  const account = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  const role = String(account.role || account.type || "").trim().toLowerCase();
+  if (!["admin", "employee"].includes(role)) {
+    return { ok: false, error: "Clasten Intelligence is available to authorized school administrators and teachers." };
+  }
+  const cache = sharedCache || {};
+  if (!cache.records) cache.records = new Map();
+  const schoolRecordsCache = cache.records;
+  const schoolRecords = type => {
+    if (!schoolRecordsCache.has(type)) schoolRecordsCache.set(type, readSchoolRecords_(type));
+    return schoolRecordsCache.get(type);
+  };
+  const schoolPayments = () => {
+    if (!cache.payments) cache.payments = readRows_(PAYMENTS).concat(schoolRecords("fee"));
+    return cache.payments;
+  };
+  const isOwner = role === "admin" && isSchoolOwnerAdmin_(account, tenant);
+  let campusId = "";
+  let employee = null;
+  let employeeIsTeacher = false;
+  let canViewBehavior = role === "admin";
+  let canViewGrades = role === "admin";
+  if (role === "admin") {
+    campusId = validatedCampusId_(tenant, body.campusId || account.campusId || DEFAULT_CAMPUS_ID);
+    if (!campusId) return { ok: false, error: "That campus is not available in this school workspace." };
+    if (!planSupportsFeature_(tenant.plan, "multiCampus") && campusId !== DEFAULT_CAMPUS_ID) {
+      return { ok: false, error: "This school plan does not include access to additional campuses." };
+    }
+    if (!isOwner && campusId !== String(account.campusId || "").trim()) {
+      return { ok: false, error: "You are not authorized to view intelligence for that campus." };
+    }
+  } else {
+    employee = schoolRecords("employee").find(item =>
+      String(item.email || "").trim().toLowerCase() === String(account.email || "").trim().toLowerCase()
+    );
+    employeeIsTeacher = /teacher/i.test(String(employee && (employee.role || employee.jobRole) || account.jobRole || ""));
+    canViewBehavior = employeeHasPermission_(employee, "welfare");
+    if (!employee || !employeeIsTeacher && !employeeHasPermission_(employee, "intelligence") && !canViewBehavior) {
+      return { ok: false, error: "Clasten Intelligence is available to assigned teachers and school administrators." };
+    }
+    campusId = effectiveCampusId_(employee);
+    if (!planSupportsFeature_(tenant.plan, "multiCampus") && campusId !== DEFAULT_CAMPUS_ID) {
+      return { ok: false, error: "This school plan does not include access to additional campuses." };
+    }
+    if (body.campusId && String(body.campusId) !== campusId) {
+      return { ok: false, error: "You are not authorized to view intelligence for that campus." };
+    }
+    canViewGrades = employeeHasPermission_(employee, "grades");
+  }
+
+  const thresholds = body.thresholds || {};
+  const absenceThreshold = Math.max(1, Math.min(20, Math.floor(Number(thresholds.absences) || 3)));
+  const minimumAttendanceRecords = Math.max(1, Math.min(60, Math.floor(Number(thresholds.minimumAttendanceRecords) || 5)));
+  const declineThreshold = Math.max(1, Math.min(50, Number(thresholds.academicDeclinePoints) || 10));
+  const behaviorThreshold = Math.max(2, Math.min(10, Math.floor(Number(thresholds.behaviorCases) || 2)));
+  const now = new Date();
+  const today = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const cutoffDate = new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000);
+  const cutoff = Utilities.formatDate(cutoffDate, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const teacherClass = role === "employee" && employeeIsTeacher ? String(employee.className || "").trim() : "";
+  if (role === "employee" && employeeIsTeacher && !teacherClass) {
+    return { ok: false, error: "Your teacher account must be assigned to a class before viewing student intelligence." };
+  }
+  const campusRecords = type => schoolRecords(type).filter(record =>
+    effectiveCampusId_(record) === campusId
+  );
+  const students = campusRecords("student").filter(student =>
+    isActiveStudent_(student) &&
+    (role !== "employee" || !employeeIsTeacher || String(student.className || "").trim() === teacherClass)
+  );
+  const studentById = new Map(students.map(student => [String(student.studentId || "").trim(), student]));
+  const attendance = campusRecords("attendance").filter(record => {
+    const date = String(record.date || "").slice(0, 10);
+    return studentById.has(String(record.studentId || "").trim()) && date >= cutoff && date <= today &&
+      ["present", "absent", "late", "excused"].includes(String(record.status || "").trim().toLowerCase());
+  });
+  const attendanceByStudent = new Map();
+  const classAttendance = new Map();
+  const attendanceByWeek = new Map();
+  const trendStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 29 * 24 * 60 * 60 * 1000;
+  attendance.forEach(record => {
+    const studentId = String(record.studentId || "").trim();
+    const student = studentById.get(studentId);
+    const status = String(record.status || "").trim().toLowerCase();
+    const stats = attendanceByStudent.get(studentId) || { recorded: 0, absent: 0, dates: [] };
+    stats.recorded++;
+    if (status === "absent") {
+      stats.absent++;
+      stats.dates.push(String(record.date || "").slice(0, 10));
+    }
+    attendanceByStudent.set(studentId, stats);
+    const className = String(student.className || "Unassigned");
+    const classStats = classAttendance.get(className) || { recorded: 0, present: 0 };
+    classStats.recorded++;
+    if (status === "present" || status === "late") classStats.present++;
+    classAttendance.set(className, classStats);
+    const dateTime = Date.parse(`${String(record.date || "").slice(0, 10)}T00:00:00Z`);
+    if (Number.isFinite(dateTime)) {
+      const weekStart = trendStart + Math.floor((dateTime - trendStart) / (7 * 24 * 60 * 60 * 1000)) * 7 * 24 * 60 * 60 * 1000;
+      const weekKey = new Date(weekStart).toISOString().slice(0, 10);
+      const week = attendanceByWeek.get(weekKey) || { recordedEntries: 0, present: 0 };
+      week.recordedEntries++;
+      if (status === "present" || status === "late") week.present++;
+      attendanceByWeek.set(weekKey, week);
+    }
+  });
+
+  const alerts = [];
+  const followUps = role === "admin" ? campusRecords("followUp") : [];
+  const followUpBySignal = new Map(followUps.map(item => [String(item.signalKey || ""), item]));
+  const addAlert = alert => {
+    const followUp = followUpBySignal.get(alert.signalKey);
+    alerts.push({
+      ...alert,
+      status: String(followUp && followUp.status || "New"),
+      assignedToEmail: String(followUp && followUp.assignedToEmail || ""),
+      assignedToName: String(followUp && followUp.assignedToName || ""),
+      dueDate: String(followUp && followUp.dueDate || ""),
+      followUpNotes: String(followUp && followUp.followUpNotes || "")
+    });
+  };
+  students.forEach(student => {
+    const studentId = String(student.studentId || "").trim();
+    const record = attendanceByStudent.get(studentId);
+    if (!record || record.recorded < minimumAttendanceRecords || record.absent < absenceThreshold) return;
+    const periodKey = today.slice(0, 7);
+    addAlert({
+      id: `attendance:${studentId}`,
+      signalType: "attendance",
+      signalKey: `attendance:${studentId}:${periodKey}`,
+      category: "attendance",
+      severity: record.absent >= absenceThreshold * 2 ? "High" : "Medium",
+      title: "Repeated absences",
+      studentId: studentId,
+      studentName: `${student.firstName || ""} ${student.lastName || ""}`.trim() || studentId,
+      className: String(student.className || ""),
+      explanation: `${record.absent} recorded absences among ${record.recorded} attendance entries during the last 30 days.`,
+      evidence: record.dates.sort().join(", "),
+      recommendation: "Review the register, then arrange an appropriate teacher or parent follow-up.",
+      generatedAt: now.toISOString()
+    });
+  });
+
+  const gradeEntries = canViewGrades ? campusRecords("gradeEntry").filter(entry =>
+    studentById.has(String(entry.studentId || "").trim()) &&
+    !["pending", "rejected", "declined"].includes(String(entry.status || "").trim().toLowerCase()) &&
+    (role !== "employee" || !employeeIsTeacher ||
+      String(entry.enteredByEmail || "").trim().toLowerCase() === String(account.email || "").trim().toLowerCase() ||
+      String(studentById.get(String(entry.studentId || "").trim()).className || "").trim() === teacherClass)
+  ) : [];
+  const reportCards = canViewGrades && role === "admin" && planSupportsFeature_(tenant.plan, "reportCards")
+    ? campusRecords("reportCard").filter(record => studentById.has(String(record.studentId || "").trim()))
+    : [];
+  const gradeGroups = new Map();
+  const addGrade = (studentId, subject, score, academicYear, term, date) => {
+    const student = studentById.get(String(studentId || "").trim());
+    const normalizedSubject = String(subject || "").trim();
+    if (!student || !normalizedSubject || !Number.isFinite(Number(score)) || Number(score) < 0 || Number(score) > 100 || !academicYear || !term) return;
+    const period = `${academicYear}|${term}`;
+    const key = `${String(student.studentId)}|${normalizedSubject.toLowerCase()}|${period}`;
+    const value = gradeGroups.get(key) || {
+      studentId: String(student.studentId), subject: normalizedSubject, academicYear: String(academicYear),
+      term: String(term), scoreTotal: 0, scoreCount: 0, dates: []
+    };
+    value.scoreTotal += Number(score);
+    value.scoreCount++;
+    if (date) value.dates.push(String(date).slice(0, 10));
+    gradeGroups.set(key, value);
+  };
+  const reportCardPeriods = new Set();
+  reportCards.forEach(card => {
+    const periodKey = `${card.studentId}|${card.academicYear}|${card.term}`;
+    const scores = intelligenceSubjectScores_(card.subjectsAndResults);
+    if (scores.length) reportCardPeriods.add(periodKey);
+    scores.forEach(item => addGrade(card.studentId, item.subject, item.score, card.academicYear, card.term, card.createdAt));
+  });
+  gradeEntries.filter(entry => !reportCardPeriods.has(`${entry.studentId}|${entry.academicYear}|${entry.term}`))
+    .forEach(entry => addGrade(
+      entry.studentId, entry.subject, Number(entry.score), entry.academicYear, entry.term, entry.date || entry.updatedAt || entry.createdAt
+    ));
+  const classSubjectPeriods = new Map();
+  gradeGroups.forEach(item => {
+    const student = studentById.get(item.studentId);
+    if (!student) return;
+    const className = String(student.className || "Unassigned");
+    const key = `${className.toLowerCase()}|${item.subject.toLowerCase()}`;
+    const periods = classSubjectPeriods.get(key) || { className: className, subject: item.subject, periods: new Map() };
+    const periodKey = `${item.academicYear}|${item.term}`;
+    const period = periods.periods.get(periodKey) || {
+      label: `${item.academicYear} · ${item.term}`,
+      rank: intelligencePeriodRank_(item.academicYear) + (intelligencePeriodRank_(item.term) % 10),
+      total: 0,
+      count: 0,
+      students: new Set()
+    };
+    period.total += item.scoreTotal;
+    period.count += item.scoreCount;
+    period.students.add(item.studentId);
+    periods.periods.set(periodKey, period);
+    classSubjectPeriods.set(key, periods);
+  });
+  const classSubjectAverages = [];
+  classSubjectPeriods.forEach(group => {
+    const latest = [...group.periods.values()].sort((left, right) => right.rank - left.rank)[0];
+    if (!latest || !latest.count) return;
+    classSubjectAverages.push({
+      className: group.className,
+      subject: group.subject,
+      period: latest.label,
+      average: latest.total / latest.count,
+      studentCount: latest.students.size,
+      recordedScores: latest.count
+    });
+  });
+  classSubjectAverages.sort((left, right) => left.average - right.average);
+  const canViewTeachingActivity = role === "admin" || role === "employee" && employeeIsTeacher;
+  const teachingClassFilter = String((body.filters || {}).className || "").trim().slice(0, 100);
+  const teachingLessons = canViewTeachingActivity ? campusRecords("timetable").filter(lesson =>
+    !teachingClassFilter || String(lesson.className || "").trim() === teachingClassFilter
+  ) : [];
+  const teachingGradeEntries = canViewGrades ? gradeEntries.filter(entry =>
+    !teachingClassFilter ||
+    String(studentById.get(String(entry.studentId || "").trim())?.className || "").trim() === teachingClassFilter
+  ) : [];
+  const teacherEmailsWithActivity = new Set([
+    ...teachingLessons.map(lesson => String(lesson.teacherEmail || "").trim().toLowerCase()),
+    ...teachingGradeEntries.map(entry => String(entry.enteredByEmail || "").trim().toLowerCase())
+  ].filter(Boolean));
+  const teacherActivityByEmail = new Map();
+  if (canViewTeachingActivity) {
+    campusRecords("employee").filter(item =>
+      /teacher/i.test(String(item.role || item.jobRole || "")) &&
+      String(item.status || "").trim().toLowerCase() !== "inactive" &&
+      (!teachingClassFilter || teacherEmailsWithActivity.has(String(item.email || "").trim().toLowerCase())) &&
+      (role === "admin" || String(item.email || "").trim().toLowerCase() === String(account.email || "").trim().toLowerCase())
+    ).forEach(item => {
+      const email = String(item.email || "").trim().toLowerCase();
+      if (!email) return;
+      teacherActivityByEmail.set(email, {
+        teacherName: String(item.name || item.fullName || `${item.firstName || ""} ${item.lastName || ""}`.trim() || email),
+        scheduledLessons: 0,
+        recordedAssessments: 0,
+        students: new Set(),
+        scoreTotal: 0,
+        scoreCount: 0
+      });
+    });
+    teachingLessons.forEach(lesson => {
+      const activity = teacherActivityByEmail.get(String(lesson.teacherEmail || "").trim().toLowerCase());
+      if (activity) activity.scheduledLessons++;
+    });
+    teachingGradeEntries.forEach(entry => {
+      const activity = teacherActivityByEmail.get(String(entry.enteredByEmail || "").trim().toLowerCase());
+      if (!activity) return;
+      activity.recordedAssessments++;
+      const studentId = String(entry.studentId || "").trim();
+      if (studentId) activity.students.add(studentId);
+      const score = Number(entry.score);
+      if (Number.isFinite(score) && score >= 0 && score <= 100) {
+        activity.scoreTotal += score;
+        activity.scoreCount++;
+      }
+    });
+  }
+  const teachingActivity = {
+    canView: canViewTeachingActivity,
+    canViewGrades: canViewGrades,
+    teachers: [...teacherActivityByEmail.values()].map(item => ({
+      teacherName: item.teacherName,
+      scheduledLessons: item.scheduledLessons,
+      recordedAssessments: canViewGrades ? item.recordedAssessments : null,
+      studentsAssessed: canViewGrades ? item.students.size : null,
+      averageRecordedScore: canViewGrades && item.scoreCount ? item.scoreTotal / item.scoreCount : null
+    })).sort((left, right) =>
+      right.scheduledLessons - left.scheduledLessons ||
+      (right.recordedAssessments || 0) - (left.recordedAssessments || 0)
+    )
+  };
+  const gradesByStudentSubject = new Map();
+  gradeGroups.forEach(item => {
+    const key = `${item.studentId}|${item.subject.toLowerCase()}`;
+    const group = gradesByStudentSubject.get(key) || { studentId: item.studentId, subject: item.subject, periods: [] };
+    group.periods.push({
+      period: `${item.academicYear} · ${item.term}`,
+      rank: intelligencePeriodRank_(item.academicYear) + (intelligencePeriodRank_(item.term) % 10),
+      score: item.scoreTotal / item.scoreCount,
+      count: item.scoreCount,
+      dates: item.dates
+    });
+    gradesByStudentSubject.set(key, group);
+  });
+  const academicTrends = [];
+  gradesByStudentSubject.forEach(group => {
+    group.periods.sort((left, right) => left.rank - right.rank);
+    if (group.periods.length < 2) return;
+    const previous = group.periods[group.periods.length - 2];
+    const latest = group.periods[group.periods.length - 1];
+    const change = latest.score - previous.score;
+    const student = studentById.get(group.studentId);
+    if (!student || Math.abs(change) < declineThreshold) return;
+    const declining = change < 0;
+    const signalKey = `academic:${group.studentId}:${group.subject}:${latest.period}`.slice(0, 200);
+    const alert = {
+      id: signalKey,
+      signalType: "academic",
+      signalKey: signalKey,
+      category: "academic",
+      severity: declining && Math.abs(change) >= declineThreshold * 2 ? "High" : "Medium",
+      title: declining ? `${group.subject} result declined` : `${group.subject} result improved`,
+      studentId: group.studentId,
+      studentName: `${student.firstName || ""} ${student.lastName || ""}`.trim() || group.studentId,
+      className: String(student.className || ""),
+      explanation: `${previous.score.toFixed(1)}% in ${previous.period} compared with ${latest.score.toFixed(1)}% in ${latest.period}.`,
+      evidence: [...previous.dates, ...latest.dates].filter(Boolean).join(", ") || `${previous.period}; ${latest.period}`,
+      recommendation: declining
+        ? "Review the underlying subject results and discuss appropriate support with the assigned teacher."
+        : "Share the improvement with the student and continue the practices that are working.",
+      generatedAt: now.toISOString()
+    };
+    academicTrends.push({
+      studentId: group.studentId,
+      studentName: `${student.firstName || ""} ${student.lastName || ""}`.trim() || group.studentId,
+      subject: group.subject,
+      className: String(student.className || ""),
+      change: change,
+      latestScore: latest.score,
+      previousScore: previous.score
+    });
+    if (declining) addAlert(alert);
+  });
+
+  let welfareCases = [];
+  if (canViewBehavior) {
+    const behaviorCutoff = Utilities.formatDate(
+      new Date(now.getTime() - 89 * 24 * 60 * 60 * 1000),
+      Session.getScriptTimeZone(),
+      "yyyy-MM-dd"
+    );
+    welfareCases = campusRecords("studentConcern").filter(item =>
+      studentById.has(String(item.studentId || "").trim()) &&
+      String(item.incidentDate || "").slice(0, 10) >= behaviorCutoff &&
+      String(item.incidentDate || "").slice(0, 10) <= today
+    );
+    const casesByStudent = new Map();
+    welfareCases.forEach(item => {
+      const studentId = String(item.studentId || "").trim();
+      const items = casesByStudent.get(studentId) || [];
+      items.push(item);
+      casesByStudent.set(studentId, items);
+    });
+    casesByStudent.forEach((items, studentId) => {
+      const openCases = items.filter(item => String(item.status || "Open").toLowerCase() !== "resolved");
+      if (!openCases.length && items.length < behaviorThreshold) return;
+      const student = studentById.get(studentId);
+      if (!student) return;
+      const dates = items.map(item => String(item.incidentDate || "").slice(0, 10)).filter(Boolean).sort();
+      const highSeverity = openCases.some(item => String(item.severity || "").toLowerCase() === "high");
+      alerts.push({
+        id: `welfare:${studentId}`,
+        signalType: "behavior",
+        signalKey: `behavior:${studentId}:${today.slice(0, 7)}`,
+        category: "behavior",
+        severity: highSeverity ? "High" : items.length >= behaviorThreshold ? "Medium" : "Low",
+        title: openCases.length ? "Open student welfare case" : "Repeated welfare cases",
+        studentId: studentId,
+        studentName: `${student.firstName || ""} ${student.lastName || ""}`.trim() || studentId,
+        className: String(student.className || ""),
+        explanation: `${items.length} staff-recorded case(s) in the last 90 days; ${openCases.length} remain open or in review.`,
+        evidence: dates.join(", "),
+        recommendation: "Review the confidential case record and agree an appropriate staff-led follow-up. This alert does not make a disciplinary decision.",
+        generatedAt: now.toISOString(),
+        status: openCases.length ? "Open" : "New"
+      });
+    });
+  }
+
+  const attendanceSamples = [...attendanceByStudent.values()].filter(item => item.recorded >= minimumAttendanceRecords).length;
+  const totalPresentOrLate = attendance.filter(item => ["present", "late"].includes(String(item.status || "").toLowerCase())).length;
+  const attendanceRate = attendance.length ? totalPresentOrLate / attendance.length * 100 : null;
+  const classAttendanceSummary = [...classAttendance.entries()].map(([className, stats]) => ({
+    className: className,
+    recordedEntries: stats.recorded,
+    attendanceRate: stats.recorded ? stats.present / stats.recorded * 100 : null
+  })).filter(item => item.recordedEntries >= minimumAttendanceRecords)
+    .sort((left, right) => (left.attendanceRate || 0) - (right.attendanceRate || 0));
+  const attendanceTrend = [...attendanceByWeek.entries()].sort((left, right) => left[0].localeCompare(right[0]))
+    .map(([weekStart, stats]) => ({
+      weekStart: weekStart,
+      recordedEntries: stats.recordedEntries,
+      attendanceRate: stats.recordedEntries ? stats.present / stats.recordedEntries * 100 : null
+    }));
+  const alertFilters = body.filters || {};
+  const alertCategory = ["attendance", "academic", "behavior"].includes(String(alertFilters.category || ""))
+    ? String(alertFilters.category) : "";
+  const alertClass = String(alertFilters.className || "").trim().slice(0, 100);
+  const alertOffset = Math.max(0, Math.min(100000, Math.floor(Number(alertFilters.offset) || 0)));
+  const alertLimit = Math.max(1, Math.min(alertFilters.export === true ? 1000 : 100, Math.floor(Number(alertFilters.limit) || 100)));
+  const sortedAlerts = alerts.sort((left, right) => {
+    const severityRank = value => value === "High" ? 0 : value === "Medium" ? 1 : 2;
+    return severityRank(left.severity) - severityRank(right.severity) ||
+      String(right.generatedAt).localeCompare(String(left.generatedAt));
+  }).filter(item => (!alertCategory || item.category === alertCategory) &&
+    (!alertClass || item.className === alertClass));
+  const summary = {
+    activeStudents: students.length,
+    attendanceRate: attendanceRate,
+    attendanceEntries: attendance.length,
+    studentsWithAttendanceSample: attendanceSamples,
+    attendanceSignals: alerts.filter(item => item.category === "attendance").length,
+    decliningAcademicSignals: alerts.filter(item => item.category === "academic").length,
+    behaviorSignals: alerts.filter(item => item.category === "behavior").length,
+    openWelfareCases: welfareCases.filter(item => String(item.status || "Open").toLowerCase() !== "resolved").length,
+    academicComparisons: academicTrends.length,
+    classSubjectComparisons: classSubjectAverages.length,
+    openFollowUps: followUps.filter(item => String(item.status || "").toLowerCase() === "open").length,
+    generatedAt: now.toISOString()
+  };
+  const result = {
+    ok: true,
+    campusId: campusId,
+    summary: summary,
+    alerts: sortedAlerts.slice(alertOffset, alertOffset + alertLimit),
+    alertCount: sortedAlerts.length,
+    alertStudentCount: new Set(sortedAlerts.map(item => item.studentId)).size,
+    alertOffset: alertOffset,
+    nextAlertOffset: Math.min(alertOffset + alertLimit, sortedAlerts.length),
+    hasMoreAlerts: alertOffset + alertLimit < sortedAlerts.length,
+    classes: [...new Set(students.map(student => String(student.className || "").trim()).filter(Boolean))].sort(),
+    attendanceByClass: classAttendanceSummary,
+    attendanceTrend: attendanceTrend,
+    academicTrends: academicTrends.sort((left, right) => left.change - right.change).slice(0, 12),
+    classSubjectAverages: classSubjectAverages.slice(0, 20),
+    teachingActivity: teachingActivity,
+    dataAvailability: {
+      attendance: attendance.length > 0,
+      academics: gradeGroups.size > 0,
+      behavior: canViewBehavior && welfareCases.length > 0,
+      fees: false,
+      admissions: false,
+      adminTasks: role === "admin"
+    },
+    thresholds: {
+      absences: absenceThreshold,
+      minimumAttendanceRecords: minimumAttendanceRecords,
+      academicDeclinePoints: declineThreshold,
+      behaviorCases: behaviorThreshold
+    },
+    access: { canManageFollowUps: role === "admin", canViewFinance: false, canViewBehavior: canViewBehavior }
+  };
+  if (internalAssistant === true) {
+    result.assistantData = {
+      attendanceLeaders: [...attendanceByStudent.entries()]
+        .filter(([, stats]) => stats.recorded >= minimumAttendanceRecords)
+        .map(([studentId, stats]) => {
+          const student = studentById.get(studentId);
+          return {
+            studentId: studentId,
+            studentName: student ? `${student.firstName || ""} ${student.lastName || ""}`.trim() : studentId,
+            className: String(student && student.className || ""),
+            absences: stats.absent,
+            recorded: stats.recorded,
+            dates: stats.dates.slice().sort()
+          };
+        })
+        .sort((left, right) => right.absences - left.absences || right.recorded - left.recorded)
+        .slice(0, 10),
+      academicAlerts: sortedAlerts.filter(item => item.category === "academic"),
+      academicChanges: academicTrends.slice().sort((left, right) => right.change - left.change),
+      classSubjectAverages: classSubjectAverages.slice(),
+      behaviorAlerts: canViewBehavior ? sortedAlerts.filter(item => item.category === "behavior") : []
+    };
+  }
+  if (role === "admin") {
+    const employees = campusRecords("employee");
+    result.followUpAssignees = employees.map(item => ({
+      email: String(item.email || "").trim().toLowerCase(),
+      name: String(item.name || item.email || "").trim()
+    })).filter(item => item.email);
+    const applications = campusRecords("application");
+    result.dataAvailability.admissions = applications.length > 0;
+    const applicationsSince = new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000);
+    result.enrollment = {
+      applicationsLast30Days: applications.filter(item => {
+        const date = new Date(item.submittedAt || item.createdAt || "");
+        return Number.isFinite(date.getTime()) && date >= applicationsSince && date <= now;
+      }).length,
+      totalApplications: applications.length,
+      pendingApplications: applications.filter(item => ["pending", "submitted", "under review"].includes(String(item.status || "").trim().toLowerCase())).length
+    };
+    const pendingLeave = campusRecords("employeeLeave").filter(item =>
+      ["pending", "submitted", "awaiting review"].includes(String(item.status || "").trim().toLowerCase())
+    );
+    result.adminTasks = { pendingLeaveRequests: pendingLeave.length };
+    result.followUpHistory = followUps
+      .slice()
+      .sort((left, right) => String(right.updatedAt || right.createdAt || "").localeCompare(String(left.updatedAt || left.createdAt || "")))
+      .slice(0, 30)
+      .map(item => ({
+        studentName: String(item.studentName || ""),
+        studentId: String(item.studentId || ""),
+        className: String(item.className || ""),
+        signalType: String(item.signalType || ""),
+        status: String(item.status || ""),
+        assignedToName: String(item.assignedToName || ""),
+        dueDate: String(item.dueDate || ""),
+        followUpNotes: String(item.followUpNotes || ""),
+        updatedAt: String(item.updatedAt || item.createdAt || "")
+      }));
+    if (planSupportsFeature_(tenant.plan, "fees")) {
+      const invoices = campusRecords("feeInvoice");
+      const payments = schoolPayments();
+      const invoiceById = new Map(invoices.map(invoice => [String(invoice.id || ""), invoice]));
+      const paymentsByInvoice = new Map();
+      const paymentsByMonth = new Map();
+      payments.forEach(payment => {
+        const invoiceId = String(payment.invoiceId || "");
+        const invoice = invoiceById.get(invoiceId);
+        if (!invoice || !feePaymentMatchesInvoice_(payment, invoice)) return;
+        const current = paymentsByInvoice.get(invoiceId) || 0;
+        paymentsByInvoice.set(invoiceId, current + (Number(payment.amount) || 0));
+        const paymentDateValue = payment.paymentDate || payment.date || payment.createdAt || "";
+        const paymentDate = paymentDateValue instanceof Date
+          ? Utilities.formatDate(paymentDateValue, Session.getScriptTimeZone(), "yyyy-MM-dd")
+          : String(paymentDateValue).slice(0, 10);
+        const month = paymentDate.match(/^\d{4}-\d{2}/);
+        if (month) paymentsByMonth.set(month[0], (paymentsByMonth.get(month[0]) || 0) + (Number(payment.amount) || 0));
+      });
+      let totalDue = 0, totalPaid = 0, outstandingBalance = 0;
+      const classBalances = new Map();
+      invoices.forEach(invoice => {
+        const due = Number(invoice.amountDue || (Number(invoice.amount || 0) - Number(invoice.discount || 0)));
+        const paid = paymentsByInvoice.get(String(invoice.id || "")) || 0;
+        const balance = Math.max(0, due - paid);
+        totalDue += due;
+        totalPaid += Math.min(due, paid);
+        outstandingBalance += balance;
+        const student = studentById.get(String(invoice.studentId || "").trim());
+        const className = String(student && student.className || "Unassigned");
+        classBalances.set(className, (classBalances.get(className) || 0) + balance);
+      });
+      result.finance = {
+        totalInvoiced: totalDue,
+        totalCollected: totalPaid,
+        outstandingBalance: outstandingBalance,
+        collectionRate: totalDue > 0 ? totalPaid / totalDue * 100 : null,
+        paymentTrend: [...paymentsByMonth.entries()].sort((left, right) => left[0].localeCompare(right[0]))
+          .slice(-6).map(([month, amount]) => ({ month: month, amount: amount })),
+        outstandingByClass: [...classBalances.entries()].map(([className, balance]) => ({ className: className, balance: balance }))
+          .filter(item => item.balance > 0).sort((left, right) => right.balance - left.balance).slice(0, 5),
+        invoiceCount: invoices.length
+      };
+      result.dataAvailability.fees = invoices.length > 0;
+      result.access.canViewFinance = true;
+    }
+  }
+  return result;
+}
+
+function askIntelligence_(body) {
+  const question = String(body.question || "").trim().slice(0, 500);
+  if (!question) return { ok: false, error: "Enter a question about this campus's school records." };
+  const result = getIntelligence_({
+    ...body,
+    filters: { limit: 100, export: true }
+  }, null, true);
+  if (!result.ok) return result;
+  const query = question.toLowerCase();
+  const summary = result.summary || {};
+  const assistantData = result.assistantData || {};
+  let answer;
+  if (/\b(fee|fees|financial|payment|collection|collected|outstanding)\b/.test(query)) {
+    if (!result.access.canViewFinance) {
+      answer = "Financial records are restricted to school administrators.";
+    } else if (!result.finance || !result.dataAvailability.fees) {
+      answer = "There are no recorded fee invoices and payments available for this campus.";
+    } else {
+      const finance = result.finance;
+      answer = `For all recorded invoices in this campus, NGN ${Number(finance.totalCollected || 0).toLocaleString("en-NG")} has been collected and NGN ${Number(finance.outstandingBalance || 0).toLocaleString("en-NG")} remains outstanding. This view does not have enough period metadata to calculate a term-only total.`;
+    }
+  } else if (/\b(absence|absences|absent|attendance|present|absentee)\b/.test(query)) {
+    if (!result.dataAvailability.attendance) {
+      answer = "No attendance records are available for the last 30 days.";
+    } else if (/\b(highest|most|top|which students|who)\b/.test(query)) {
+      const leaders = assistantData.attendanceLeaders || [];
+      answer = leaders.length
+        ? `Among students with at least ${result.thresholds.minimumAttendanceRecords} attendance records in the last 30 days, the highest recorded absence counts are: ${leaders.slice(0, 5).map(item => `${item.studentName} (${item.className || "class unavailable"}): ${item.absences} of ${item.recorded}`).join("; ")}.`
+        : "There are not enough attendance records to compare students using the current minimum-record threshold.";
+    } else if (/\b(change|trend|compared|compare|last week|last term)\b/.test(query)) {
+      const trend = result.attendanceTrend || [];
+      answer = trend.length > 1
+        ? `Recorded attendance changed from ${Number(trend[0].attendanceRate).toFixed(1)}% for the week of ${trend[0].weekStart} to ${Number(trend[trend.length - 1].attendanceRate).toFixed(1)}% for the week of ${trend[trend.length - 1].weekStart}. This is a comparison of recorded entries, not a term-to-term comparison.`
+        : "There are not enough dated attendance records to compare weekly attendance.";
+    } else {
+      answer = `${Number(summary.attendanceEntries || 0).toLocaleString()} attendance entries are recorded for the last 30 days. The overall rate is ${summary.attendanceRate === null ? "unavailable" : `${Number(summary.attendanceRate).toFixed(1)}%`}.`;
+    }
+  } else if (/\b(welfare|behavio\w*|safeguard|incident|concern)\b/.test(query)) {
+    if (!result.access.canViewBehavior) {
+      answer = "Confidential student welfare records are not available to your account.";
+    } else {
+      const cases = assistantData.behaviorAlerts || [];
+      answer = `${Number(summary.openWelfareCases || 0).toLocaleString()} open or in-review welfare case(s) and ${Number(summary.behaviorSignals || 0).toLocaleString()} student-level welfare signal(s) are recorded for this campus. Review the confidential case list for authorized details.`;
+      if (!cases.length && !summary.openWelfareCases) answer = "No welfare alerts were generated from the available staff-recorded cases in the last 90 days.";
+    }
+  } else if (/\b(average|averages|lowest)\b/.test(query)) {
+    if (!result.dataAvailability.academics) {
+      answer = "There are not enough recorded academic results to calculate class averages.";
+    } else {
+      const averages = assistantData.classSubjectAverages || [];
+      answer = averages.length
+        ? `The lowest recorded class-subject averages in the latest available periods are: ${averages.slice(0, 5).map(item => `${item.subject} · ${item.className}: ${Number(item.average).toFixed(1)}% (${item.studentCount} students, ${item.period})`).join("; ")}. These are averages of recorded scores only.`
+        : "There are not enough recorded academic results to calculate class-subject averages.";
+    }
+  } else if (/\b(grade|academic|subject|result|improv\w*|declin\w*|performance)\b/.test(query)) {
+    if (!result.dataAvailability.academics) {
+      answer = "There are not enough recorded academic results to compare performance.";
+    } else {
+      const changes = assistantData.academicChanges || [];
+      const improvements = changes.filter(item => item.change > 0);
+      const declines = changes.filter(item => item.change < 0);
+      if (/\bimprov\w*\b/.test(query)) {
+        answer = improvements.length
+          ? `Students with academic improvement above the configured change threshold include: ${improvements.slice(0, 5).map(item => `${item.studentName} · ${item.subject} (${item.className}): +${Number(item.change).toFixed(1)} points`).join("; ")}. These comparisons use each student's latest two recorded periods.`
+          : "No academic improvements above the configured change threshold were found in the available results.";
+      } else {
+        answer = `${Number(summary.decliningAcademicSignals || 0).toLocaleString()} student-level academic decline signal(s) meet the current threshold. ${declines.length ? `Examples: ${declines.slice(0, 5).map(item => `${item.studentName} — ${item.subject} (${Number(item.change).toFixed(1)} points)`).join("; ")}.` : "No student decline alert is currently above the threshold."} These are review suggestions based on recorded results, not predictions.`;
+      }
+    }
+  } else if (/\b(task|admin|leave|application|admission)\b/.test(query)) {
+    if (result.adminTasks) {
+      answer = `${Number(result.adminTasks.pendingLeaveRequests || 0).toLocaleString()} employee leave request(s) are awaiting review. ${result.enrollment ? `${Number(result.enrollment.pendingApplications || 0).toLocaleString()} application(s) are also awaiting review.` : ""}`;
+    } else {
+      answer = "Administrative task summaries are restricted to school administrators.";
+    }
+  } else {
+    const followUps = result.access.canManageFollowUps
+      ? `${Number(summary.openFollowUps || 0).toLocaleString()} open follow-up(s)`
+      : "administrator-managed follow-up counts are restricted";
+    answer = `${Number(summary.activeStudents || 0).toLocaleString()} active student(s) are recorded for this campus. There are ${Number(summary.attendanceSignals || 0).toLocaleString()} attendance signal(s), ${Number(summary.decliningAcademicSignals || 0).toLocaleString()} academic decline signal(s), and ${followUps}. Ask about attendance, grades, welfare, fees, or administrator tasks for more detail.`;
+  }
+  return {
+    ok: true,
+    answer: answer,
+    generatedAt: new Date().toISOString(),
+    campusId: result.campusId,
+    source: "Authorized school records; deterministic response (no external AI service)."
+  };
+}
+
+function getCommandCentre_(body) {
+  const account = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  if (String(account.role || "").toLowerCase() !== "admin" || !isSchoolOwnerAdmin_(account, tenant)) {
+    return { ok: false, error: "Only the school owner can view the cross-campus Command Centre." };
+  }
+  if (!planSupportsFeature_(tenant.plan, "multiCampus")) {
+    return { ok: false, error: "Command Centre requires the Enterprise plan's multi-campus access." };
+  }
+  const cache = { records: new Map(), payments: null };
+  const campuses = ensureDefaultCampus_();
+  const comparisons = campuses.map(campus => {
+    const result = getIntelligence_({ ...body, campusId: String(campus.id || DEFAULT_CAMPUS_ID) }, cache);
+    if (!result.ok) throw new Error(result.error || "Campus performance could not be calculated.");
+    return {
+      campusId: String(campus.id || DEFAULT_CAMPUS_ID),
+      campusName: String(campus.name || "Campus"),
+      activeStudents: result.summary.activeStudents,
+      attendanceRate: result.summary.attendanceRate,
+      attendanceEntries: result.summary.attendanceEntries,
+      studentsNeedingReview: result.alertStudentCount,
+      openFollowUps: result.summary.openFollowUps,
+      pendingLeaveRequests: Number(result.adminTasks && result.adminTasks.pendingLeaveRequests) || 0,
+      applicationsLast30Days: Number(result.enrollment && result.enrollment.applicationsLast30Days) || 0,
+      outstandingBalance: result.access.canViewFinance ? Number(result.finance && result.finance.outstandingBalance) || 0 : null,
+      financeAvailable: Boolean(result.access.canViewFinance && result.dataAvailability.fees)
+    };
+  });
+  const attendanceEntries = comparisons.reduce((total, campus) => total + campus.attendanceEntries, 0);
+  const attendanceWeighted = comparisons.reduce((total, campus) =>
+    total + (campus.attendanceRate === null ? 0 : campus.attendanceRate * campus.attendanceEntries), 0);
+  const financeAvailable = comparisons.some(campus => campus.financeAvailable);
+  return {
+    ok: true,
+    generatedAt: new Date().toISOString(),
+    campuses: comparisons,
+    summary: {
+      campusCount: campuses.length,
+      activeStudents: comparisons.reduce((total, campus) => total + campus.activeStudents, 0),
+      attendanceEntries: attendanceEntries,
+      attendanceRate: attendanceEntries ? attendanceWeighted / attendanceEntries : null,
+      studentsNeedingReview: comparisons.reduce((total, campus) => total + campus.studentsNeedingReview, 0),
+      openFollowUps: comparisons.reduce((total, campus) => total + campus.openFollowUps, 0),
+      pendingLeaveRequests: comparisons.reduce((total, campus) => total + campus.pendingLeaveRequests, 0),
+      applicationsLast30Days: comparisons.reduce((total, campus) => total + campus.applicationsLast30Days, 0),
+      outstandingBalance: financeAvailable
+        ? comparisons.reduce((total, campus) => total + (campus.outstandingBalance || 0), 0)
+        : null,
+      financeAvailable: financeAvailable
+    }
+  };
+}
+
+function exportIntelligenceReport_(body) {
+  const format = String(body.format || "").toLowerCase();
+  if (!["pdf", "xlsx"].includes(format)) {
+    return { ok: false, error: "Choose PDF or Excel workbook as the report format." };
+  }
+  const result = getIntelligence_({
+    ...body,
+    filters: { ...(body.filters || {}), offset: 0, limit: 1000, export: true }
+  });
+  if (!result.ok) return result;
+  const requestedClass = String(body.filters && body.filters.className || "").trim();
+  const classAverages = (result.classSubjectAverages || []).filter(item =>
+    !requestedClass || String(item.className || "").trim() === requestedClass
+  );
+
+  const rows = [
+    ["Record type", "Category", "Student", "Student ID", "Class", "Period", "Metric", "Value", "Evidence / recommended action"],
+    ["Summary", "Campus", "", "", "", "", "Campus ID", result.campusId, ""],
+    ["Summary", "Enrollment", "", "", "", "", "Active students", result.summary.activeStudents, ""],
+    ["Summary", "Attendance", "", "", "", "Last 30 days", "Attendance rate", result.summary.attendanceRate === null ? "Insufficient data" : `${Number(result.summary.attendanceRate).toFixed(1)}%`, ""],
+    ["Summary", "Attendance", "", "", "", "Last 30 days", "Recorded entries", result.summary.attendanceEntries, ""],
+    ["Summary", "Student support", "", "", "", "", "Review signals", result.alertStudentCount, ""]
+  ];
+  classAverages.forEach(item => rows.push([
+    "Class average", "Academic", "", "", item.className, item.period,
+    item.subject, `${Number(item.average).toFixed(1)}% (${item.studentCount} students)`, ""
+  ]));
+  const teachingActivity = result.teachingActivity || {};
+  if (teachingActivity.canView) teachingActivity.teachers.forEach(item => rows.push([
+    "Teaching activity", "Operations", item.teacherName, "", requestedClass, "",
+    "Recorded activity",
+    `${item.scheduledLessons} scheduled lesson(s); ${item.recordedAssessments === null ? "grade details unavailable" : `${item.recordedAssessments} grade entries across ${item.studentsAssessed} student(s)`}`,
+    item.averageRecordedScore === null ? "Insufficient recorded-score data; this is not a teaching-quality rating." : `Recorded-score average: ${Number(item.averageRecordedScore).toFixed(1)}%. Not a teaching-quality rating.`
+  ]));
+  if (result.access.canViewFinance && result.finance) {
+    rows.push(
+      ["Summary", "Finance", "", "", "", "", "Total invoiced", result.finance.totalInvoiced, ""],
+      ["Summary", "Finance", "", "", "", "", "Total collected", result.finance.totalCollected, ""],
+      ["Summary", "Finance", "", "", "", "", "Outstanding balance", result.finance.outstandingBalance, ""],
+      ["Summary", "Finance", "", "", "", "", "Collection rate", result.finance.collectionRate === null ? "Insufficient data" : `${Number(result.finance.collectionRate).toFixed(1)}%`, ""]
+    );
+  }
+  (result.alerts || []).forEach(item => rows.push([
+    "Alert", item.category, item.studentName, item.studentId, item.className, "",
+    item.title, item.explanation, [item.evidence, item.recommendation].filter(Boolean).join(" ")
+  ]));
+  if (result.hasMoreAlerts) {
+    rows.push(["Notice", "", "", "", "", "", "", "Only the first 1,000 matching alerts are included.", "Narrow the dashboard filters to export a smaller report."]);
+  }
+
+  const date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const fileName = `clasten-intelligence-${date}.${format}`;
+  const spreadsheet = SpreadsheetApp.create(`Clasten Intelligence ${date}`);
+  const spreadsheetId = spreadsheet.getId();
+  let exported = null;
+  let exportError = null;
+  try {
+    const sheet = spreadsheet.getActiveSheet();
+    sheet.setName("Intelligence");
+    const safeRows = rows.map(row => row.map(value => {
+      if (typeof value !== "string") return value;
+      return /^[\s\uFEFF]*[=+\-@]/.test(value) ? `'${value}` : value;
+    }));
+    sheet.getRange(1, 1, safeRows.length, safeRows[0].length).setValues(safeRows);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, safeRows[0].length).setFontWeight("bold").setBackground("#eaf0fb");
+    sheet.getDataRange().setWrap(true);
+    sheet.autoResizeColumns(1, safeRows[0].length);
+    SpreadsheetApp.flush();
+    const mimeType = format === "pdf"
+      ? "application/pdf"
+      : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    const response = UrlFetchApp.fetch(
+      `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/export?format=${format}&portrait=false&size=A4&fitw=true&sheetnames=false&pagenumbers=true&gridlines=false`,
+      { headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` }, muteHttpExceptions: true }
+    );
+    if (response.getResponseCode() !== 200) {
+      throw new Error(`Google Sheets could not export the report (HTTP ${response.getResponseCode()}).`);
+    }
+    const responseHeaders = response.getHeaders() || {};
+    const contentTypeHeader = Object.keys(responseHeaders).find(key => key.toLowerCase() === "content-type");
+    const responseType = contentTypeHeader ? String(responseHeaders[contentTypeHeader]).toLowerCase() : "";
+    if (responseType && responseType.indexOf(mimeType) < 0) {
+      throw new Error("Google Sheets returned an unexpected report format.");
+    }
+    const bytes = response.getContent();
+    if (!bytes || !bytes.length) throw new Error("The generated report was empty.");
+    exported = {
+      ok: true,
+      fileName: fileName,
+      mimeType: mimeType,
+      base64: Utilities.base64Encode(bytes)
+    };
+  } catch (error) {
+    exportError = error;
+  }
+  try {
+    DriveApp.getFileById(spreadsheetId).setTrashed(true);
+  } catch (cleanupError) {
+    console.error("Temporary Intelligence export spreadsheet could not be removed.");
+    if (!exportError) exportError = new Error("The report was generated, but temporary-file cleanup failed. Contact the school owner.");
+  }
+  if (exportError) throw exportError;
+  logAudit_(body.authUser, "exported Intelligence report", "intelligence", result.campusId, null, {
+    format: format,
+    alertCount: (result.alerts || []).length
+  }, "Export contains campus-authorized summary and review signals; confidential welfare case notes are not included.");
+  return exported;
+}
+
+function autopilotSettingsKey_(tenant) {
+  return AUTOPILOT_SETTINGS_PREFIX + cacheKey_(tenant && (tenant.tenantId || tenant.schoolCode) || "");
+}
+
+function normalizeAutopilotWorkflows_(value) {
+  if (!Array.isArray(value) || value.length > 10) {
+    return { ok: false, error: "Autopilot supports up to 10 configured workflows." };
+  }
+  const allowedTypes = new Set(["attendance_parent_followup", "overdue_fee_reminder", "daily_operations_digest"]);
+  const ids = new Set();
+  const workflows = [];
+  for (let index = 0; index < value.length; index++) {
+    const item = value[index] || {};
+    const id = String(item.id || `workflow-${index + 1}`).trim().slice(0, 80);
+    const name = String(item.name || "").trim().slice(0, 80);
+    const type = String(item.type || "");
+    const absenceThreshold = Number(item.absenceThreshold === undefined ? 3 : item.absenceThreshold);
+    const minimumAttendanceRecords = Number(item.minimumAttendanceRecords === undefined ? 5 : item.minimumAttendanceRecords);
+    const cooldownDays = Number(item.cooldownDays === undefined ? 7 : item.cooldownDays);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || ids.has(id) || !name || !allowedTypes.has(type)) {
+      return { ok: false, error: "Each workflow needs a unique ID, a name, and a supported workflow type." };
+    }
+    if (!Number.isInteger(absenceThreshold) || absenceThreshold < 1 || absenceThreshold > 20 ||
+        !Number.isInteger(minimumAttendanceRecords) || minimumAttendanceRecords < 1 || minimumAttendanceRecords > 60 ||
+        !Number.isInteger(cooldownDays) || cooldownDays < 1 || cooldownDays > 30) {
+      return { ok: false, error: "Workflow thresholds must use 1–20 absences, 1–60 attendance records, and a 1–30 day cooldown." };
+    }
+    ids.add(id);
+    workflows.push({
+      id: id,
+      name: name,
+      type: type,
+      enabled: item.enabled === true,
+      absenceThreshold: absenceThreshold,
+      minimumAttendanceRecords: minimumAttendanceRecords,
+      cooldownDays: cooldownDays
+    });
+  }
+  return { ok: true, workflows: workflows };
+}
+
+function getAutopilotSettings_(tenant) {
+  const raw = PropertiesService.getScriptProperties().getProperty(autopilotSettingsKey_(tenant));
+  if (!raw) return {
+    enabled: false, dailyFeeReminders: false, dailyAdminDigest: false, dailyAttendanceParentReminders: false,
+    workflows: [], absenceThreshold: 3, minimumAttendanceRecords: 5, attendanceReminderCooldownDays: 7, runHour: 8,
+    lastRunDate: "", lastRunStatus: "", lastDigestDate: ""
+  };
+  try {
+    const settings = JSON.parse(raw);
+    const dailyFeeReminders = settings.dailyFeeReminders === undefined
+      ? settings.enabled === true
+      : settings.dailyFeeReminders === true;
+    const dailyAdminDigest = settings.dailyAdminDigest === true;
+    const dailyAttendanceParentReminders = settings.dailyAttendanceParentReminders === true;
+    const workflowSettings = normalizeAutopilotWorkflows_(settings.workflows || []);
+    if (!workflowSettings.ok) throw new Error(workflowSettings.error);
+    return {
+      enabled: dailyFeeReminders || dailyAdminDigest || dailyAttendanceParentReminders ||
+        workflowSettings.workflows.some(workflow => workflow.enabled),
+      dailyFeeReminders: dailyFeeReminders,
+      dailyAdminDigest: dailyAdminDigest,
+      dailyAttendanceParentReminders: dailyAttendanceParentReminders,
+      workflows: workflowSettings.workflows,
+      absenceThreshold: Math.max(1, Math.min(20, Math.floor(Number(settings.absenceThreshold) || 3))),
+      minimumAttendanceRecords: Math.max(1, Math.min(60, Math.floor(Number(settings.minimumAttendanceRecords) || 5))),
+      attendanceReminderCooldownDays: Math.max(1, Math.min(30, Math.floor(Number(settings.attendanceReminderCooldownDays) || 7))),
+      runHour: Math.max(0, Math.min(23, Math.floor(Number(settings.runHour) || 0))),
+      lastRunDate: String(settings.lastRunDate || ""),
+      lastRunStatus: String(settings.lastRunStatus || ""),
+      lastDigestDate: String(settings.lastDigestDate || "")
+    };
+  } catch (error) {
+    console.error("Could not read a saved Autopilot configuration.");
+    throw new Error("The saved Autopilot settings could not be read. Contact the school owner.");
+  }
+}
+
+function getAutopilot_(body) {
+  const account = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  if (String(account.role || "").toLowerCase() !== "admin") {
+    return { ok: false, error: "Autopilot is available to school administrators." };
+  }
+  const isOwner = isSchoolOwnerAdmin_(account, tenant);
+  const campusId = validatedCampusId_(tenant, body.campusId || account.campusId || DEFAULT_CAMPUS_ID);
+  if (!campusId) return { ok: false, error: "That campus is not available in this school workspace." };
+  if (!planSupportsFeature_(tenant.plan, "multiCampus") && campusId !== DEFAULT_CAMPUS_ID) {
+    return { ok: false, error: "This school plan does not include access to additional campuses." };
+  }
+  if (!isOwner && campusId !== String(account.campusId || "").trim()) {
+    return { ok: false, error: "You are not authorized to view that campus." };
+  }
+  const feeAccess = planSupportsFeature_(tenant.plan, "fees");
+  const invoices = feeAccess ? readSchoolRecords_("feeInvoice").filter(invoice =>
+    effectiveCampusId_(invoice) === campusId
+  ) : [];
+  const balances = feeAccess ? feeInvoiceSummaryMap_(invoices) : new Map();
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const overdueInvoices = invoices.filter(invoice => {
+    const dueDate = invoice.dueDate instanceof Date
+      ? Utilities.formatDate(invoice.dueDate, Session.getScriptTimeZone(), "yyyy-MM-dd")
+      : String(invoice.dueDate || "").slice(0, 10);
+    return isValidDateKey_(dueDate) && dueDate < today &&
+      Number(balances.get(String(invoice.id || "")) && balances.get(String(invoice.id || "")).balance) > 0;
+  }).length;
+  const pendingLeave = readSchoolRecords_("employeeLeave").filter(item =>
+    effectiveCampusId_(item) === campusId &&
+    ["pending", "submitted", "awaiting review"].includes(String(item.status || "").trim().toLowerCase())
+  ).length;
+  const settings = isOwner ? getAutopilotSettings_(tenant) : {
+    enabled: false, dailyFeeReminders: false, dailyAdminDigest: false, dailyAttendanceParentReminders: false,
+    workflows: [], absenceThreshold: 3, minimumAttendanceRecords: 5, attendanceReminderCooldownDays: 7, runHour: 8,
+    lastRunDate: "", lastRunStatus: "", lastDigestDate: ""
+  };
+  return {
+    ok: true,
+    campusId: campusId,
+    timezone: Session.getScriptTimeZone(),
+    feeRemindersAvailable: feeAccess,
+    adminDigestAvailable: true,
+    overdueInvoices: overdueInvoices,
+    pendingLeaveRequests: pendingLeave,
+    settings: settings,
+    canManageSchedule: isOwner
+  };
+}
+
+function saveAutopilotSettings_(body) {
+  const account = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  if (String(account.role || "").toLowerCase() !== "admin" || !isSchoolOwnerAdmin_(account, tenant)) {
+    return { ok: false, error: "Only the school owner can configure scheduled Autopilot routines." };
+  }
+  const dailyFeeReminders = body.dailyFeeReminders === undefined
+    ? body.enabled === true
+    : body.dailyFeeReminders === true;
+  const dailyAdminDigest = body.dailyAdminDigest === true;
+  const dailyAttendanceParentReminders = body.dailyAttendanceParentReminders === true;
+  if (dailyFeeReminders && !planSupportsFeature_(tenant.plan, "fees")) {
+    return { ok: false, error: "Automated fee reminders require the Standard or Enterprise plan's fee tools." };
+  }
+  const runHour = Number(body.runHour);
+  if (!Number.isInteger(runHour) || runHour < 0 || runHour > 23) {
+    return { ok: false, error: "Choose a valid daily run time." };
+  }
+  const absenceThreshold = body.absenceThreshold === undefined ? 3 : Number(body.absenceThreshold);
+  const minimumAttendanceRecords = body.minimumAttendanceRecords === undefined ? 5 : Number(body.minimumAttendanceRecords);
+  const attendanceReminderCooldownDays = body.attendanceReminderCooldownDays === undefined
+    ? 7 : Number(body.attendanceReminderCooldownDays);
+  if (!Number.isInteger(absenceThreshold) || absenceThreshold < 1 || absenceThreshold > 20 ||
+      !Number.isInteger(minimumAttendanceRecords) || minimumAttendanceRecords < 1 || minimumAttendanceRecords > 60 ||
+      !Number.isInteger(attendanceReminderCooldownDays) || attendanceReminderCooldownDays < 1 || attendanceReminderCooldownDays > 30) {
+    return { ok: false, error: "Set an absence threshold from 1 to 20, a minimum attendance sample from 1 to 60, and a reminder cooldown from 1 to 30 days." };
+  }
+  const properties = PropertiesService.getScriptProperties();
+  const key = autopilotSettingsKey_(tenant);
+  const previous = properties.getProperty(key);
+  const existing = previous ? JSON.parse(previous) : {};
+  const workflowSettings = normalizeAutopilotWorkflows_(
+    body.workflows === undefined ? existing.workflows || [] : body.workflows
+  );
+  if (!workflowSettings.ok) return workflowSettings;
+  if (!planSupportsFeature_(tenant.plan, "fees") && workflowSettings.workflows.some(workflow =>
+    workflow.enabled && workflow.type === "overdue_fee_reminder"
+  )) {
+    return { ok: false, error: "Overdue-fee workflows require the Standard or Enterprise plan's fee tools." };
+  }
+  const settings = {
+    enabled: dailyFeeReminders || dailyAdminDigest || dailyAttendanceParentReminders ||
+      workflowSettings.workflows.some(workflow => workflow.enabled),
+    dailyFeeReminders: dailyFeeReminders,
+    dailyAdminDigest: dailyAdminDigest,
+    dailyAttendanceParentReminders: dailyAttendanceParentReminders,
+    workflows: workflowSettings.workflows,
+    absenceThreshold: absenceThreshold,
+    minimumAttendanceRecords: minimumAttendanceRecords,
+    attendanceReminderCooldownDays: attendanceReminderCooldownDays,
+    runHour: runHour,
+    lastRunDate: String(existing.lastRunDate || ""),
+    lastRunStatus: String(existing.lastRunStatus || ""),
+    lastDigestDate: String(existing.lastDigestDate || ""),
+    schoolCode: String(tenant.schoolCode || ""),
+    tenantId: String(tenant.tenantId || "")
+  };
+  properties.setProperty(key, JSON.stringify(settings));
+  try {
+    ensureAutopilotScheduler_();
+  } catch (error) {
+    if (previous === null) properties.deleteProperty(key);
+    else properties.setProperty(key, previous);
+    throw error;
+  }
+  logAudit_(account, settings.enabled ? "updated scheduled Autopilot routines" : "disabled scheduled Autopilot routines", "autopilot", "", null, {
+    dailyFeeReminders: settings.dailyFeeReminders,
+    dailyAdminDigest: settings.dailyAdminDigest,
+    dailyAttendanceParentReminders: settings.dailyAttendanceParentReminders,
+    enabledWorkflows: settings.workflows.filter(workflow => workflow.enabled).length,
+    runHour: settings.runHour
+  }, "Autopilot sends in-app messages only; the daily operations digest contains counts, not student case details.");
+  return { ok: true, settings: getAutopilotSettings_(tenant), timezone: Session.getScriptTimeZone() };
+}
+
+function ensureAutopilotScheduler_() {
+  const properties = PropertiesService.getScriptProperties().getProperties();
+  const enabled = Object.keys(properties).some(key => {
+    if (key.indexOf(AUTOPILOT_SETTINGS_PREFIX) !== 0) return false;
+    try { return JSON.parse(properties[key]).enabled === true; }
+    catch (error) {
+      console.error("An Autopilot configuration could not be read while checking its schedule.");
+      throw new Error("An existing Autopilot configuration could not be read. Contact Clasten support.");
+    }
+  });
+  const triggers = ScriptApp.getProjectTriggers().filter(trigger =>
+    trigger.getHandlerFunction() === "runAutopilotScheduled"
+  );
+  if (enabled && !triggers.length) {
+    ScriptApp.newTrigger("runAutopilotScheduled").timeBased().everyHours(1).create();
+  } else if (!enabled) {
+    triggers.forEach(trigger => ScriptApp.deleteTrigger(trigger));
+  }
+}
+
+function runAutopilotWorkflow_(workflow, tenant, account, campusIds, settings, sharedData) {
+  if (!workflow || workflow.enabled !== true) return { sent: 0, attendanceSent: 0, digestSent: false };
+  if (workflow.type === "overdue_fee_reminder") {
+    if (!planSupportsFeature_(tenant.plan, "fees")) {
+      return { sent: 0, attendanceSent: 0, digestSent: false, skipped: "Fee tools are unavailable for this plan." };
+    }
+    const results = campusIds.map(campusId =>
+      runAutopilotFeeReminders_(tenant, account, campusId, sharedData)
+    );
+    return { sent: results.reduce((total, item) => total + item.sent, 0), attendanceSent: 0, digestSent: false };
+  }
+  if (workflow.type === "attendance_parent_followup") {
+    const workflowSettings = {
+      ...settings,
+      absenceThreshold: workflow.absenceThreshold,
+      minimumAttendanceRecords: workflow.minimumAttendanceRecords,
+      attendanceReminderCooldownDays: workflow.cooldownDays
+    };
+    const results = campusIds.map(campusId =>
+      runAutopilotAttendanceParentReminders_(account, campusId, workflowSettings, sharedData)
+    );
+    return {
+      sent: 0,
+      attendanceSent: results.reduce((total, item) => total + item.sent, 0),
+      digestSent: false
+    };
+  }
+  if (workflow.type === "daily_operations_digest") {
+    const workflowSettings = {
+      ...settings,
+      absenceThreshold: workflow.absenceThreshold,
+      minimumAttendanceRecords: workflow.minimumAttendanceRecords
+    };
+    const digest = sendAutopilotAdminDigest_(tenant, account, campusIds, workflowSettings, sharedData);
+    return { sent: 0, attendanceSent: 0, digestSent: digest.sent };
+  }
+  throw new Error("An Autopilot workflow has an unsupported action.");
+}
+
+function runAutopilot_(body) {
+  const account = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  const denied = requireSchoolAdmin_(body);
+  if (denied) return denied;
+  const campusId = validatedCampusId_(tenant, body.campusId || account.campusId || DEFAULT_CAMPUS_ID);
+  if (!campusId) return { ok: false, error: "That campus is not available in this school workspace." };
+  if (!planSupportsFeature_(tenant.plan, "multiCampus") && campusId !== DEFAULT_CAMPUS_ID) {
+    return { ok: false, error: "This school plan does not include access to additional campuses." };
+  }
+  const isOwner = isSchoolOwnerAdmin_(account, tenant);
+  if (!isOwner && campusId !== String(account.campusId || "").trim()) {
+    return { ok: false, error: "You are not authorized to run reminders for that campus." };
+  }
+  const feeAccess = planSupportsFeature_(tenant.plan, "fees");
+  const settings = isOwner ? getAutopilotSettings_(tenant) : {
+    dailyAdminDigest: false, dailyAttendanceParentReminders: false, workflows: []
+  };
+  const enabledWorkflows = isOwner ? settings.workflows.filter(workflow => workflow.enabled) : [];
+  const hasNonFeeWorkflow = enabledWorkflows.some(workflow => workflow.type !== "overdue_fee_reminder");
+  if (!feeAccess && !(isOwner && (settings.dailyAdminDigest || settings.dailyAttendanceParentReminders || hasNonFeeWorkflow))) {
+    return { ok: false, error: "Fee reminders require Standard or Enterprise fee tools. The school owner can run the operations digest if configured." };
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let result;
+  try {
+    const sharedData = {};
+    const feeResult = feeAccess
+      ? runAutopilotFeeReminders_(tenant, account, campusId, sharedData)
+      : { sent: 0, overdueInvoices: 0, skippedInvoices: 0, campusId: campusId };
+    const attendanceReminders = isOwner && settings.dailyAttendanceParentReminders
+      ? runAutopilotAttendanceParentReminders_(account, campusId, settings, sharedData)
+      : { sent: 0, eligibleStudents: 0, skippedNoContact: 0, skippedCooldown: 0, campusId: campusId };
+    const digest = isOwner && settings.dailyAdminDigest
+      ? sendAutopilotAdminDigest_(tenant, account, [campusId], settings, sharedData)
+      : { sent: false, summary: null };
+    const workflowRuns = enabledWorkflows.map(workflow => ({
+      id: workflow.id,
+      name: workflow.name,
+      type: workflow.type,
+      ...runAutopilotWorkflow_(workflow, tenant, account, [campusId], settings, sharedData)
+    }));
+    result = {
+      ...feeResult,
+      workflowRuns: workflowRuns,
+      workflowFeeRemindersSent: workflowRuns.reduce((total, item) => total + Number(item.sent || 0), 0),
+      attendanceRemindersSent: attendanceReminders.sent +
+        workflowRuns.reduce((total, item) => total + Number(item.attendanceSent || 0), 0),
+      attendanceEligibleStudents: attendanceReminders.eligibleStudents,
+      attendanceRemindersSkippedNoContact: attendanceReminders.skippedNoContact,
+      attendanceRemindersSkippedCooldown: attendanceReminders.skippedCooldown,
+      digestSent: digest.sent || workflowRuns.some(item => item.digestSent),
+      digestSummary: digest.summary
+    };
+  } finally {
+    lock.releaseLock();
+  }
+  logAudit_(account, "ran Autopilot routines", "autopilot", campusId, null, {
+    feeRemindersSent: result.sent,
+    attendanceRemindersSent: result.attendanceRemindersSent,
+    digestSent: result.digestSent
+  }, `Created ${result.sent} in-app fee reminder(s), ${result.attendanceRemindersSent} attendance follow-up reminder(s); operations digest sent: ${result.digestSent}.`);
+  return { ok: true, ...result };
+}
+
+function runAutopilotFeeReminders_(tenant, account, campusId, sharedData) {
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const cache = sharedData || {};
+  if (!cache.invoices) cache.invoices = readSchoolRecords_("feeInvoice");
+  if (!cache.balances) cache.balances = feeInvoiceSummaryMap_(cache.invoices);
+  if (!cache.students) cache.students = readSchoolRecords_("student");
+  if (!cache.parents) cache.parents = readSchoolRecords_("parent");
+  const allInvoices = cache.invoices;
+  const summaries = cache.balances;
+  const invoices = allInvoices.filter(invoice => {
+    if (effectiveCampusId_(invoice) !== campusId) return false;
+    const dueDate = invoice.dueDate instanceof Date
+      ? Utilities.formatDate(invoice.dueDate, Session.getScriptTimeZone(), "yyyy-MM-dd")
+      : String(invoice.dueDate || "").slice(0, 10);
+    const lastReminder = invoice.lastReminderAt instanceof Date
+      ? Utilities.formatDate(invoice.lastReminderAt, Session.getScriptTimeZone(), "yyyy-MM-dd")
+      : String(invoice.lastReminderAt || "").slice(0, 10);
+    const summary = summaries.get(String(invoice.id || ""));
+    return isValidDateKey_(dueDate) && dueDate < today && lastReminder !== today &&
+      summary && summary.balance > 0;
+  });
+  const students = cache.students;
+  const parents = cache.parents;
+  let sent = 0;
+  let skipped = 0;
+  invoices.forEach(invoice => {
+    const student = students.find(item =>
+      String(item.studentId || "") === String(invoice.studentId || "") &&
+      effectiveCampusId_(item) === campusId
+    );
+    const contacts = student ? parentContactsForStudent_(student, parents) : [];
+    if (!contacts.length && invoice.parentEmail) contacts.push({ name: invoice.parentName, email: invoice.parentEmail });
+    const uniqueContacts = [...new Map(contacts
+      .filter(parent => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(parent.email || "").trim()))
+      .map(parent => [String(parent.email).trim().toLowerCase(), parent])).values()];
+    if (!uniqueContacts.length) {
+      skipped++;
+      return;
+    }
+    const balance = summaries.get(String(invoice.id)).balance;
+    let invoiceSent = 0;
+    uniqueContacts.forEach(parent => {
+      const message = `Reminder: NGN ${balance.toLocaleString("en-NG")} remains due for ${invoice.studentName || student.studentId}'s ${invoice.feeName} (${invoice.term}, ${invoice.academicYear}). Due date: ${invoice.dueDate}.`;
+      appendInboxMessage_(parent.email, "Overdue school fee reminder", message, account.name || "School", "parentFees");
+      invoiceSent++;
+    });
+    if (invoiceSent) {
+      invoice.lastReminderAt = today;
+      writeSchoolRecord_("feeInvoice", invoice);
+      sent += invoiceSent;
+    }
+  });
+  return { sent: sent, overdueInvoices: invoices.length, skippedInvoices: skipped, campusId: campusId };
+}
+
+function runAutopilotAttendanceParentReminders_(account, campusId, settings, sharedData) {
+  const cache = sharedData || {};
+  if (!cache.students) cache.students = readSchoolRecords_("student");
+  if (!cache.attendance) cache.attendance = readSchoolRecords_("attendance");
+  if (!cache.parents) cache.parents = readSchoolRecords_("parent");
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const cutoff = Utilities.formatDate(new Date(Date.now() - 29 * 24 * 60 * 60 * 1000), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const students = cache.students.filter(student =>
+    effectiveCampusId_(student) === campusId && isActiveStudent_(student)
+  );
+  const studentById = new Map(students.map(student => [String(student.studentId || "").trim(), student]));
+  const attendanceByStudent = new Map();
+  cache.attendance.forEach(record => {
+    const date = String(record.date || "").slice(0, 10);
+    const studentId = String(record.studentId || "").trim();
+    const status = String(record.status || "").trim().toLowerCase();
+    if (date < cutoff || date > today || !studentById.has(studentId) ||
+        !["present", "absent", "late", "excused"].includes(status)) return;
+    const stats = attendanceByStudent.get(studentId) || { entries: 0, absences: 0 };
+    stats.entries++;
+    if (status === "absent") stats.absences++;
+    attendanceByStudent.set(studentId, stats);
+  });
+  const eligibleStudents = [...attendanceByStudent.entries()].filter(([, stats]) =>
+    stats.entries >= settings.minimumAttendanceRecords && stats.absences >= settings.absenceThreshold
+  );
+  if (!eligibleStudents.length) {
+    return { sent: 0, eligibleStudents: 0, skippedNoContact: 0, skippedCooldown: 0, campusId: campusId };
+  }
+  if (!cache.autopilotAttendanceMessages) {
+    cache.autopilotAttendanceMessages = readRows_(MESSAGES).filter(message =>
+      String(message.messageType || "") === "system" &&
+      String(message.sentBy || "") === "Clasten Autopilot" &&
+      String(message.subject || "") === "Attendance follow-up"
+    );
+  }
+  const cooldownDays = Math.max(1, Math.min(30, Math.floor(Number(settings.attendanceReminderCooldownDays) || 7)));
+  const cutoffTime = Date.now() - cooldownDays * 24 * 60 * 60 * 1000;
+  const recentlyNotified = new Set(cache.autopilotAttendanceMessages.filter(message => {
+    const created = message.createdAt instanceof Date
+      ? message.createdAt.getTime()
+      : Date.parse(String(message.createdAt || message.sendDate || ""));
+    return String(message.campusId || "") === campusId && Number.isFinite(created) && created >= cutoffTime;
+  }).map(message => `${String(message.campusId || "")}|${String(message.recipientId || "").trim()}|${String(message.recipient || "").trim().toLowerCase()}`));
+  let sent = 0;
+  let skippedNoContact = 0;
+  let skippedCooldown = 0;
+  eligibleStudents.forEach(([studentId, stats]) => {
+    const student = studentById.get(studentId);
+    const contacts = parentContactsForStudent_(student, cache.parents);
+    if (!contacts.length) {
+      skippedNoContact++;
+      return;
+    }
+    contacts.forEach(parent => {
+      const dedupeKey = `${campusId}|${studentId}|${parent.email}`;
+      if (recentlyNotified.has(dedupeKey)) {
+        skippedCooldown++;
+        return;
+      }
+      const studentName = `${student.firstName || ""} ${student.lastName || ""}`.trim() || "your child";
+      const message = `Clasten attendance follow-up: the school register records ${stats.absences} absence(s) in ${stats.entries} attendance entries for ${studentName} during the last 30 days. Please contact the school if any entry needs clarification or your child needs support.`;
+      const record = {
+        id: Utilities.getUuid(),
+        audience: "Specific parent",
+        recipient: parent.email,
+        subject: "Attendance follow-up",
+        message: message,
+        sendDate: new Date(),
+        sentBy: "Clasten Autopilot",
+        sentByEmail: String(account.email || "").trim().toLowerCase(),
+        createdAt: new Date(),
+        actionView: "attendance",
+        recipientType: "parent",
+        recipientId: studentId,
+        campusId: campusId,
+        sentByRole: "system",
+        messageType: "system"
+      };
+      appendRecord_(ensureHeaders_(MESSAGES, messageSheetHeaders_()), record);
+      cache.autopilotAttendanceMessages.push(record);
+      recentlyNotified.add(dedupeKey);
+      sent++;
+    });
+  });
+  return {
+    sent: sent,
+    eligibleStudents: eligibleStudents.length,
+    skippedNoContact: skippedNoContact,
+    skippedCooldown: skippedCooldown,
+    campusId: campusId
+  };
+}
+
+function getAutopilotCampusDigest_(tenant, campusId, settings, sharedData) {
+  const cache = sharedData || {};
+  if (!cache.students) cache.students = readSchoolRecords_("student");
+  if (!cache.attendance) cache.attendance = readSchoolRecords_("attendance");
+  if (!cache.employeeLeave) cache.employeeLeave = readSchoolRecords_("employeeLeave");
+  if (!cache.applications) cache.applications = readSchoolRecords_("application");
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const cutoff = Utilities.formatDate(new Date(Date.now() - 29 * 24 * 60 * 60 * 1000), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const students = cache.students.filter(student =>
+    effectiveCampusId_(student) === campusId &&
+    isActiveStudent_(student)
+  );
+  const studentById = new Map(students.map(student => [String(student.studentId || "").trim(), student]));
+  const attendanceByStudent = new Map();
+  cache.attendance.forEach(record => {
+    const date = String(record.date || "").slice(0, 10);
+    const studentId = String(record.studentId || "").trim();
+    const status = String(record.status || "").trim().toLowerCase();
+    if (date < cutoff || date > today || !studentById.has(studentId) ||
+        !["present", "absent", "late", "excused"].includes(status)) return;
+    const item = attendanceByStudent.get(studentId) || { records: 0, absences: 0 };
+    item.records++;
+    if (status === "absent") item.absences++;
+    attendanceByStudent.set(studentId, item);
+  });
+  const attendanceAlerts = [...attendanceByStudent.values()].filter(item =>
+    item.records >= settings.minimumAttendanceRecords && item.absences >= settings.absenceThreshold
+  ).length;
+  const pendingLeave = cache.employeeLeave.filter(item =>
+    effectiveCampusId_(item) === campusId &&
+    ["pending", "submitted", "awaiting review"].includes(String(item.status || "").trim().toLowerCase())
+  ).length;
+  const pendingApplications = cache.applications.filter(item =>
+    effectiveCampusId_(item) === campusId &&
+    ["pending", "submitted", "under review"].includes(String(item.status || "").trim().toLowerCase())
+  ).length;
+  const feeAccess = planSupportsFeature_(tenant.plan, "fees");
+  let overdueInvoices = 0;
+  if (feeAccess) {
+    if (!cache.invoices) cache.invoices = readSchoolRecords_("feeInvoice");
+    if (!cache.balances) cache.balances = feeInvoiceSummaryMap_(cache.invoices);
+    overdueInvoices = cache.invoices.filter(invoice => {
+    if (effectiveCampusId_(invoice) !== campusId) return false;
+    const dueDate = invoice.dueDate instanceof Date
+      ? Utilities.formatDate(invoice.dueDate, Session.getScriptTimeZone(), "yyyy-MM-dd")
+      : String(invoice.dueDate || "").slice(0, 10);
+    const balance = cache.balances.get(String(invoice.id || ""));
+    return isValidDateKey_(dueDate) && dueDate < today && Number(balance && balance.balance) > 0;
+    }).length;
+  }
+  return {
+    campusId: campusId,
+    attendanceAlerts: attendanceAlerts,
+    pendingLeaveRequests: pendingLeave,
+    pendingApplications: pendingApplications,
+    overdueInvoices: overdueInvoices
+  };
+}
+
+function sendAutopilotAdminDigest_(tenant, account, campusIds, settings, sharedData) {
+  const summaries = campusIds.map(campusId =>
+    getAutopilotCampusDigest_(tenant, String(campusId || DEFAULT_CAMPUS_ID), settings, sharedData)
+  );
+  const summary = summaries.reduce((total, item) => ({
+    attendanceAlerts: total.attendanceAlerts + item.attendanceAlerts,
+    pendingLeaveRequests: total.pendingLeaveRequests + item.pendingLeaveRequests,
+    pendingApplications: total.pendingApplications + item.pendingApplications,
+    overdueInvoices: total.overdueInvoices + item.overdueInvoices
+  }), { attendanceAlerts: 0, pendingLeaveRequests: 0, pendingApplications: 0, overdueInvoices: 0 });
+  if (!summary.attendanceAlerts && !summary.pendingLeaveRequests && !summary.pendingApplications && !summary.overdueInvoices) {
+    return { sent: false, summary: summary };
+  }
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  if (String(settings.lastDigestDate || "") === today) return { sent: false, duplicate: true, summary: summary };
+  const recipient = String(tenant.adminEmail || account.email || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+    throw new Error("The school owner has no valid email address for the in-app operations digest.");
+  }
+  const lines = [
+    `Campus operations summary for ${today}:`,
+    `Students meeting the configured attendance absence threshold: ${summary.attendanceAlerts}.`,
+    `Employee leave requests awaiting review: ${summary.pendingLeaveRequests}.`,
+    `Admissions applications awaiting review: ${summary.pendingApplications}.`,
+    `Overdue fee invoices: ${summary.overdueInvoices}.`,
+    "Counts only; review Clasten records for authorized details."
+  ];
+  appendInboxMessage_(recipient, "Daily school operations digest", lines.join("\n"), "Clasten Autopilot", "dashboard");
+  const properties = PropertiesService.getScriptProperties();
+  const key = autopilotSettingsKey_(tenant);
+  const stored = JSON.parse(properties.getProperty(key) || "{}");
+  stored.lastDigestDate = today;
+  properties.setProperty(key, JSON.stringify(stored));
+  settings.lastDigestDate = today;
+  return { sent: true, summary: summary };
+}
+
+function runAutopilotScheduled() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return;
+  const originalSpreadsheetId = requestSpreadsheetId;
+  const properties = PropertiesService.getScriptProperties();
+  const allProperties = properties.getProperties();
+  const now = new Date();
+  const today = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const hour = Number(Utilities.formatDate(now, Session.getScriptTimeZone(), "H"));
+  const failures = [];
+  try {
+    Object.keys(allProperties).filter(key => key.indexOf(AUTOPILOT_SETTINGS_PREFIX) === 0).forEach(key => {
+      let settings;
+      try { settings = JSON.parse(allProperties[key]); }
+      catch (error) { failures.push(key); return; }
+      const dailyFeeReminders = settings.dailyFeeReminders === undefined
+        ? settings.enabled === true
+        : settings.dailyFeeReminders === true;
+      const dailyAdminDigest = settings.dailyAdminDigest === true;
+      const dailyAttendanceParentReminders = settings.dailyAttendanceParentReminders === true;
+      const workflowSettings = normalizeAutopilotWorkflows_(settings.workflows || []);
+      if (!workflowSettings.ok) {
+        failures.push(key);
+        return;
+      }
+      settings.workflows = workflowSettings.workflows;
+      const enabledWorkflows = settings.workflows.filter(workflow => workflow.enabled);
+      settings.enabled = dailyFeeReminders || dailyAdminDigest || dailyAttendanceParentReminders || enabledWorkflows.length > 0;
+      settings.absenceThreshold = Math.max(1, Math.min(20, Math.floor(Number(settings.absenceThreshold) || 3)));
+      settings.minimumAttendanceRecords = Math.max(1, Math.min(60, Math.floor(Number(settings.minimumAttendanceRecords) || 5)));
+      settings.attendanceReminderCooldownDays = Math.max(1, Math.min(30, Math.floor(Number(settings.attendanceReminderCooldownDays) || 7)));
+      if (!settings.enabled || Number(settings.runHour) !== hour || settings.lastRunDate === today) return;
+      const tenant = findTenant_(settings.schoolCode);
+      if (!tenant || String(tenant.tenantId || "") !== String(settings.tenantId || "")) return;
+      if (!isSubscriptionUsable_(tenant)) {
+        settings.lastRunDate = today;
+        settings.lastRunStatus = "Skipped: active subscription access is unavailable.";
+        properties.setProperty(key, JSON.stringify(settings));
+        return;
+      }
+      try {
+        requestSpreadsheetId = String(tenant.spreadsheetId || "");
+        const account = { email: String(tenant.adminEmail || ""), name: String(tenant.adminName || "School"), role: "admin" };
+        const campuses = ensureDefaultCampus_().filter(campus =>
+          planSupportsFeature_(tenant.plan, "multiCampus") || String(campus.id || DEFAULT_CAMPUS_ID) === DEFAULT_CAMPUS_ID
+        );
+        const sharedData = {};
+        const feeAvailable = planSupportsFeature_(tenant.plan, "fees");
+        const summaries = dailyFeeReminders && feeAvailable ? campuses.map(campus =>
+          runAutopilotFeeReminders_(tenant, account, String(campus.id || DEFAULT_CAMPUS_ID), sharedData)
+        ) : [];
+        const sent = summaries.reduce((total, result) => total + result.sent, 0);
+        const attendanceSummaries = dailyAttendanceParentReminders ? campuses.map(campus =>
+          runAutopilotAttendanceParentReminders_(
+            account, String(campus.id || DEFAULT_CAMPUS_ID), settings, sharedData
+          )
+        ) : [];
+        const attendanceSent = attendanceSummaries.reduce((total, result) => total + result.sent, 0);
+        const digest = dailyAdminDigest
+          ? sendAutopilotAdminDigest_(
+            tenant, account, campuses.map(campus => String(campus.id || DEFAULT_CAMPUS_ID)), settings, sharedData
+          )
+          : { sent: false, summary: null };
+        const workflowRuns = enabledWorkflows.map(workflow => ({
+          id: workflow.id,
+          name: workflow.name,
+          type: workflow.type,
+          ...runAutopilotWorkflow_(
+            workflow, tenant, account, campuses.map(campus => String(campus.id || DEFAULT_CAMPUS_ID)), settings, sharedData
+          )
+        }));
+        const workflowFeeSent = workflowRuns.reduce((total, item) => total + Number(item.sent || 0), 0);
+        const workflowAttendanceSent = workflowRuns.reduce((total, item) => total + Number(item.attendanceSent || 0), 0);
+        const workflowDigestSent = workflowRuns.some(item => item.digestSent);
+        const skipped = dailyFeeReminders && !feeAvailable
+          ? " Fee reminders skipped because fee access is unavailable."
+          : "";
+        settings.lastRunDate = today;
+        settings.lastRunStatus = `Completed: ${sent + workflowFeeSent} fee reminder(s), ${attendanceSent + workflowAttendanceSent} parent attendance follow-up(s); operations digest ${digest.sent || workflowDigestSent ? "sent" : "not sent"}.${skipped}`;
+        properties.setProperty(key, JSON.stringify(settings));
+        logAudit_(account, "ran scheduled Autopilot routines", "autopilot", "", null, {
+          feeRemindersSent: sent + workflowFeeSent,
+          attendanceRemindersSent: attendanceSent + workflowAttendanceSent,
+          workflowsRun: workflowRuns.length,
+          digestSent: digest.sent || workflowDigestSent
+        }, "Scheduled Autopilot creates in-app messages only; the owner digest contains counts, not student case details.");
+      } catch (error) {
+        settings.lastRunStatus = "Failed. Review the Apps Script execution log.";
+        properties.setProperty(key, JSON.stringify(settings));
+        console.error(`Scheduled Autopilot failed for tenant key ${cacheKey_(tenant.tenantId)}.`);
+        failures.push(key);
+      }
+    });
+  } finally {
+    requestSpreadsheetId = originalSpreadsheetId;
+    lock.releaseLock();
+  }
+  if (failures.length) throw new Error(`Scheduled Autopilot could not process ${failures.length} school configuration(s).`);
+}
+
 function getRecords_(body) {
   const account = body.authUser;
   if (!account) {
@@ -3365,7 +5111,7 @@ function getRecords_(body) {
   const migrationKey = `records-migrated:${requestSpreadsheetId}`;
   const properties = PropertiesService.getScriptProperties();
   const needsMigration = properties.getProperty(migrationKey) !== "true";
-  const allRecordTypes = Object.keys(RECORD_SHEETS);
+  const allRecordTypes = Object.keys(RECORD_SHEETS).filter(type => type !== "studentConcern");
   const employeeRecord = role === "employee"
     ? readSchoolRecords_("employee").find(record =>
       String(record.email || "").trim().toLowerCase() === String(account.email || "").trim().toLowerCase()
@@ -3397,7 +5143,7 @@ function getRecords_(body) {
   });
   if (needsMigration) {
     readRows_(RECORDS).forEach(row => {
-      if (!row.type || !row.dataJson || !RECORD_SHEETS[row.type] || row.type === "employeeAttendance") return;
+      if (!row.type || !row.dataJson || !allRecordTypes.includes(row.type) || row.type === "employeeAttendance") return;
       try {
         const record = JSON.parse(row.dataJson);
         if (!records[row.type].some(existing => String(existing.id) === String(record.id))) {
@@ -4472,6 +6218,18 @@ function saveRecord_(body, accountSaved = false) {
   const role = String(actor.role || actor.type || "").toLowerCase();
   const tenant = body.schoolTenant || findTenantBySpreadsheetId_(requestSpreadsheetId) || {};
   const recordData = { ...record };
+  if (type === "employee") {
+    if (role !== "admin") return { ok: false, error: "Only a school administrator can manage employee permissions." };
+    const permissions = (Array.isArray(recordData.permissions)
+      ? recordData.permissions
+      : String(recordData.permissions || "").split(/[,|]/))
+      .map(permission => String(permission || "").trim())
+      .filter((permission, index, values) => permission && values.indexOf(permission) === index);
+    if (permissions.some(permission => !["fees", "grades", "intelligence", "welfare"].includes(permission))) {
+      return { ok: false, error: "Choose only supported employee permissions." };
+    }
+    recordData.permissions = permissions;
+  }
   let campusPinToSet = "";
   let creatingCampus = false;
   let campusMetadataChanged = false;
@@ -4565,6 +6323,25 @@ function saveRecord_(body, accountSaved = false) {
         !["Open", "Completed"].includes(status)) {
       return { ok: false, error: "The student follow-up details are invalid." };
     }
+    const assignedToEmail = String(recordData.assignedToEmail || "").trim().toLowerCase();
+    if (assignedToEmail) {
+      const assignee = readSchoolRecords_("employee").find(item =>
+        String(item.email || "").trim().toLowerCase() === assignedToEmail &&
+        effectiveCampusId_(item) === effectiveCampusId_(student)
+      );
+      if (!assignee) return { ok: false, error: "Choose an employee assigned to the student's campus." };
+      recordData.assignedToEmail = assignedToEmail;
+      recordData.assignedToName = String(assignee.name || assignee.email || "");
+    } else {
+      recordData.assignedToEmail = "";
+      recordData.assignedToName = "";
+    }
+    recordData.followUpNotes = String(recordData.followUpNotes || "").trim().slice(0, 1000);
+    const dueDate = String(recordData.dueDate || "").trim();
+    if (dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+      return { ok: false, error: "Enter a valid follow-up due date." };
+    }
+    recordData.dueDate = dueDate;
     recordData.studentName = `${student.firstName || ""} ${student.lastName || ""}`.trim();
     recordData.className = String(student.className || "");
     recordData.status = status;
@@ -6537,21 +8314,18 @@ function sendAnnouncementEmails_(body, sender, schoolName, recipients) {
 function saveAnnouncement_(body) {
   const sender = body.authUser;
   if (!sender || String(sender.role || "").toLowerCase() !== "admin") {
-    return { ok: false, error: "Only an administrator can send announcements." };
+    return { ok: false, error: "Only an administrator can create announcements." };
   }
 
-  if (!body.subject || !body.message) {
+  const subject = String(body.subject || "").trim();
+  const message = String(body.message || "").trim();
+  if (!subject || !message) {
     return { ok: false, error: "Subject and message are required." };
   }
 
   const audience = String(body.audience || "Everyone");
-  const recipients = announcementRecipients_(audience, body.recipient);
   const schoolName = body.schoolTenant && body.schoolTenant.schoolName || sender.schoolName || "School";
-  const sheet = ensureHeaders_(MESSAGES, [
-    "id", "audience", "recipient", "subject", "message",
-    "sendDate", "sendTime", "sentBy", "sentByEmail", "createdAt", "actionView",
-    "replyToId", "recipientType", "recipientId", "editedAt", "sentByRole", "messageType"
-  ]);
+  const sheet = ensureHeaders_(MESSAGES, messageSheetHeaders_());
   const allowedViews = ["dashboard", "inbox", "attendance", "timetable", "fees", "parentFees", "parentReportCards"];
   const actionView = allowedViews.includes(String(body.actionView || "")) ? String(body.actionView) : "";
 
@@ -6559,8 +8333,8 @@ function saveAnnouncement_(body) {
     id: Utilities.getUuid(),
     audience: audience,
     recipient: body.recipient || "",
-    subject: body.subject,
-    message: body.message,
+    subject: subject,
+    message: message,
     sendDate: body.sendDate || "",
     sendTime: body.sendTime || "",
     sentBy: sender.name || "School Admin",
@@ -6572,10 +8346,16 @@ function saveAnnouncement_(body) {
     recipientId: "",
     editedAt: "",
     sentByRole: "admin",
-    messageType: "announcement"
+    messageType: "announcement",
+    status: body.saveAsDraft === true ? "draft" : "sent"
   };
   appendRecord_(sheet, savedMessage);
 
+  if (savedMessage.status === "draft") {
+    return { ok: true, message: savedMessage, draftSaved: true };
+  }
+
+  const recipients = announcementRecipients_(audience, savedMessage.recipient);
   const emailResult = sendAnnouncementEmails_(body, sender, schoolName, recipients);
   savedMessage.createdAt = new Date();
   const savedRow = findMessageRow_(savedMessage.id);
@@ -6592,6 +8372,54 @@ function saveAnnouncement_(body) {
     emailSent: emailResult.sent,
     emailFailed: emailResult.failed,
     ...(notificationWarning ? { notificationWarning: notificationWarning } : {})
+  };
+}
+
+function publishAnnouncement_(body) {
+  const sender = body.authUser || {};
+  const email = String(sender.email || "").trim().toLowerCase();
+  if (String(sender.role || sender.type || "").toLowerCase() !== "admin" || !email) {
+    return { ok: false, error: "Only the school owner can publish announcements." };
+  }
+  const messageId = String(body.messageId || "").trim();
+  if (!messageId) return { ok: false, error: "Choose a draft announcement to publish." };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let item;
+  try {
+    item = findMessageRow_(messageId);
+    if (!item || String(item.record.messageType || "") !== "announcement" ||
+        String(item.record.status || "").toLowerCase() !== "draft" ||
+        String(item.record.sentByEmail || "").trim().toLowerCase() !== email) {
+      return { ok: false, error: "This announcement draft is no longer available to publish." };
+    }
+    item.record.status = "sent";
+    item.record.createdAt = new Date();
+    writeRecord_(item.sheet, item.rowNumber, item.record, item.headers);
+  } finally {
+    lock.releaseLock();
+  }
+
+  const recipients = announcementRecipients_(item.record.audience, item.record.recipient);
+  const schoolName = body.schoolTenant && body.schoolTenant.schoolName || sender.schoolName || "School";
+  const emailResult = sendAnnouncementEmails_({
+    subject: item.record.subject,
+    message: item.record.message,
+    sendDate: item.record.sendDate,
+    sendTime: item.record.sendTime,
+    portalUrl: body.portalUrl
+  }, sender, schoolName, recipients);
+  return {
+    ok: true,
+    message: item.record,
+    emailSent: emailResult.sent,
+    emailFailed: emailResult.failed,
+    notificationWarning: recipients.length === 0
+      ? "Announcement published, but no valid email recipients were found."
+      : emailResult.failed
+        ? `Announcement published in the school inbox, but email delivery failed for ${emailResult.failed} of ${recipients.length} recipients.`
+        : ""
   };
 }
 
@@ -6758,6 +8586,9 @@ function getMessages_(body) {
     : new Set();
 
   const messages = rows.filter(message =>
+    String(message.status || "sent").toLowerCase() !== "draft" ||
+      isAdmin && String(message.sentByEmail || "").trim().toLowerCase() === email
+  ).filter(message =>
     message.audience === "Everyone" ||
     (role === "parent" && String(message.audience || "") === "Specific student" &&
       linkedStudentIds.has(String(message.recipient || "").trim())) ||
@@ -6849,8 +8680,8 @@ function markMessagesRead_(body) {
 function messageSheetHeaders_() {
   return [
     "id", "audience", "recipient", "subject", "message", "sendDate", "sendTime",
-    "sentBy", "sentByEmail", "createdAt", "actionView", "replyToId",
-    "recipientType", "recipientId", "editedAt", "sentByRole", "messageType"
+    "sentBy", "sentByEmail", "createdAt", "actionView", "replyToId", "campusId",
+    "recipientType", "recipientId", "editedAt", "sentByRole", "messageType", "status"
   ];
 }
 
@@ -7165,7 +8996,10 @@ function ensureSchoolSchema_(spreadsheetId) {
   ensureHeaders_(MESSAGES, messageSheetHeaders_());
   ensureHeaders_(PAYMENTS, ["id", "studentId", "studentName", "parentName", "parentEmail", "amount", "paidFor", "paymentMethod", "reference", "paymentDate", "createdAt"]);
   ensureHeaders_(RECORDS, ["id", "type", "dataJson", "updatedBy", "updatedAt"]);
-  Object.keys(RECORD_SHEETS).forEach(type => ensureHeaders_(RECORD_SHEETS[type], ["id"]));
+  Object.keys(RECORD_SHEETS).forEach(type => ensureHeaders_(
+    RECORD_SHEETS[type],
+    type === "studentConcern" ? STUDENT_WELFARE_HEADERS : ["id"]
+  ));
   SYSTEM_SHEETS.forEach(name => ensureHeaders_(name, ["message"]));
   const spreadsheet = openSpreadsheetById_(spreadsheetId);
   const oldMessages = spreadsheet.getSheetByName("Messages");
@@ -8158,7 +9992,7 @@ function planSupportsFeature_(plan, feature) {
   const planId = String(plan || "").toLowerCase();
   if (feature === "fees") return ["standard", "enterprise"].includes(planId);
   if (feature === "multiCampus") return planId === "enterprise";
-  if (["reportCards", "announcements", "cbt", "idCards"].includes(feature)) return planId === "enterprise";
+  if (["reportCards", "announcements", "cbt", "idCards", "intelligence"].includes(feature)) return planId === "enterprise";
   return false;
 }
 
