@@ -1179,6 +1179,110 @@
     @media(prefers-reduced-motion:reduce){
       #intelligence .intel-stats>.stat,#commandCentre .intel-stats>.stat,#autopilot .intel-stats>.stat,#commandCentre .table-card tbody tr{transition:none}
     }
+    .nav-group{min-width:0}
+    .nav-group>summary{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      min-height:40px;
+      padding:0 12px;
+      border:1px solid #e4eaf2;
+      border-radius:11px;
+      color:#34435d;
+      cursor:pointer;
+      font-size:12px;
+      font-weight:750;
+      list-style:none;
+      transition:background .16s ease,border-color .16s ease,color .16s ease;
+    }
+    .nav-group>summary::-webkit-details-marker{display:none}
+    .nav-group>summary::after{content:"";width:7px;height:7px;border-right:1.7px solid currentColor;border-bottom:1.7px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .16s ease}
+    .nav-group[open]>summary::after{transform:rotate(225deg) translate(-1px,-1px)}
+    .nav-group>summary:hover,.nav-group[open]>summary{background:#f1f5fb;border-color:#d4deeb;color:#172f50}
+    .nav-submenu{display:grid;gap:4px;margin:6px 0 2px 9px;padding-left:9px;border-left:1px solid #dfe6ef}
+    .nav-submenu>button{display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:36px;padding:8px 10px;text-align:left;font-size:12px}
+    .nav-group[hidden]{display:none!important}
+    .nav-count-badge{
+      display:inline-flex;
+      flex:0 0 auto;
+      align-items:center;
+      justify-content:center;
+      min-width:20px;
+      height:20px;
+      margin-right:8px;
+      padding:0 5px;
+      border-radius:999px;
+      background:#dc3545;
+      color:#fff;
+      font-size:11px;
+      font-weight:800;
+      line-height:1;
+    }
+    .application-live-notice:not([hidden]){
+      position:fixed;
+      z-index:35;
+      top:82px;
+      right:22px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:18px;
+      max-width:min(620px,calc(100vw - 290px));
+      padding:14px 16px;
+      border:1px solid #cfe3dc;
+      border-radius:14px;
+      background:linear-gradient(120deg,#f1fbf7,#fff);
+      box-shadow:0 14px 38px #19344a24;
+    }
+    .application-live-notice>div:first-child{display:grid;gap:3px}
+    .application-live-notice strong{color:#174b43;font-size:13px}
+    .application-live-notice span{color:#52657a;font-size:12px}
+    .application-live-notice-actions{display:flex;align-items:center;gap:7px}
+    .application-live-notice-actions button{white-space:nowrap}
+    @media(max-width:850px){
+      .app>.nav{
+        position:fixed;
+        z-index:50;
+        top:68px;
+        right:10px;
+        bottom:10px;
+        left:10px;
+        display:none!important;
+        flex-direction:column;
+        align-items:stretch;
+        gap:7px;
+        max-height:calc(100dvh - 78px);
+        margin:0;
+        padding:12px;
+        overflow-x:hidden;
+        overflow-y:auto;
+        overscroll-behavior:contain;
+        border:1px solid #dce5ef;
+        border-radius:17px;
+        background:#fff;
+        box-shadow:0 18px 48px #132b472e;
+        -webkit-overflow-scrolling:touch;
+      }
+      .app>.nav.open{display:flex!important}
+      .app>.nav>button{width:100%;min-height:42px}
+      .app>.nav .nav-group>summary{min-height:42px}
+      .app>.nav .nav-submenu>button{min-height:40px}
+      .application-live-notice:not([hidden]){
+        top:72px;
+        right:10px;
+        left:10px;
+        max-width:none;
+        flex-wrap:wrap;
+        gap:10px;
+      }
+      .application-live-notice-actions{width:100%}
+      .application-live-notice-actions button{flex:1}
+    }
+    @media(max-width:390px){
+      .application-live-notice{padding:12px}
+      .application-live-notice-actions button{padding:9px 7px;font-size:11px}
+    }
   </style>
 </head>
 <body>
@@ -1402,11 +1506,52 @@
         <details class="user-menu account-menu" id="accountMenu"><summary class="account-menu-trigger" aria-label="Open account menu"><span class="user-name" id="currentUserName">Admin</span><span class="profile-avatar" id="profileAvatar" aria-hidden="true">YS</span><span class="account-menu-caret" aria-hidden="true">&#9662;</span></summary><div class="account-menu-panel"><button type="button" class="account-menu-item" id="profileBtn">My profile</button><button type="button" class="account-menu-item admin-only" id="billingBtn">Subscription</button><div class="account-menu-divider"></div><button type="button" class="account-menu-item" id="logoutBtn">Sign out</button></div></details>
       </div>
     </header>
-    <nav class="nav" id="mainNav">
-      <button class="active" data-view="dashboard">Dashboard</button><button class="admin-only" data-view="employee">Employee</button><button class="admin-only" data-view="student">Student</button><button class="admin-only" data-view="parent">Parent</button><button class="admin-only" data-view="applications">Applications</button><button class="admin-only" data-view="academic">Academic</button><button class="teacher-access" data-view="attendance">Attendance</button><button data-view="employeeLeave" id="employeeLeaveNav" hidden>Leave requests</button><button class="teacher-access" data-view="timetable">Timetable</button><button class="admin-only" data-view="reportCards">Report Cards</button><button class="teacher-access" data-view="cbt" id="cbtNav" hidden>CBT exams</button><button class="admin-only" data-view="idCards" id="idCardsNav" hidden>ID cards</button><button class="teacher-access" data-view="intelligence" id="intelligenceNav" hidden>Clasten Intelligence</button><button class="teacher-access" data-view="successPredictor" id="successPredictorNav" hidden>Success Predictor</button><button class="admin-only" data-view="commandCentre" id="commandCentreNav" hidden>Command Centre</button><button class="admin-only" data-view="autopilot" id="autopilotNav" hidden>Autopilot</button><button class="parent-access" data-view="parentConnect" id="parentConnectNav" hidden>Parent Connect</button><button class="parent-access" data-view="parentReportCards" hidden>Report Cards</button><button class="admin-only" data-view="fees">Fees</button><button class="admin-only" data-view="calendar">Calendar</button><button class="admin-only" data-view="reports">Reports</button><button class="admin-only" data-view="auditLog">Audit log</button><button class="admin-only" id="campusesNav" data-view="campuses" hidden>Campuses</button><button data-view="inbox">Inbox</button>
+    <nav class="nav" id="mainNav" aria-label="Workspace navigation">
+      <button class="active" data-view="dashboard">Dashboard</button>
+      <details class="nav-group" data-nav-group="school">
+        <summary>School records</summary>
+        <div class="nav-submenu">
+          <button class="admin-only" data-view="employee">Employee</button><button class="admin-only" data-view="student">Student</button><button class="admin-only" data-view="parent">Parent</button><button class="admin-only" data-view="applications" data-nav-label="Applications">Applications</button><button class="admin-only" data-view="academic">Academic</button>
+        </div>
+      </details>
+      <details class="nav-group" data-nav-group="operations">
+        <summary>Daily operations</summary>
+        <div class="nav-submenu">
+          <button class="teacher-access" data-view="attendance">Attendance</button><button data-view="employeeLeave" id="employeeLeaveNav" hidden>Leave requests</button><button class="teacher-access" data-view="timetable">Timetable</button><button class="admin-only" data-view="calendar">Calendar</button>
+        </div>
+      </details>
+      <details class="nav-group" data-nav-group="learning">
+        <summary>Learning & assessment</summary>
+        <div class="nav-submenu">
+          <button class="admin-only" data-view="reportCards">Report Cards</button><button class="teacher-access" data-view="cbt" id="cbtNav" hidden>CBT exams</button><button class="admin-only" data-view="idCards" id="idCardsNav" hidden>ID cards</button>
+        </div>
+      </details>
+      <details class="nav-group" data-nav-group="families">
+        <summary>Families</summary>
+        <div class="nav-submenu">
+          <button class="parent-access" data-view="parentConnect" id="parentConnectNav" hidden>Parent Connect</button><button class="parent-access" data-view="parentReportCards" hidden>Report Cards</button>
+        </div>
+      </details>
+      <details class="nav-group" data-nav-group="intelligence">
+        <summary>Intelligence</summary>
+        <div class="nav-submenu">
+          <button class="teacher-access" data-view="intelligence" id="intelligenceNav" hidden>Clasten Intelligence</button><button class="teacher-access" data-view="successPredictor" id="successPredictorNav" hidden>Success Predictor</button><button class="admin-only" data-view="commandCentre" id="commandCentreNav" hidden>Command Centre</button><button class="admin-only" data-view="autopilot" id="autopilotNav" hidden>Autopilot</button>
+        </div>
+      </details>
+      <details class="nav-group" data-nav-group="finance">
+        <summary>Finance & reports</summary>
+        <div class="nav-submenu">
+          <button class="admin-only" data-view="fees">Fees</button><button class="admin-only" data-view="reports">Reports</button><button class="admin-only" data-view="auditLog">Audit log</button><button class="admin-only" id="campusesNav" data-view="campuses" hidden>Campuses</button>
+        </div>
+      </details>
+      <button data-view="inbox">Inbox</button>
     </nav>
     <div class="portal-view-loading" id="portalViewLoading" hidden role="status" aria-live="polite" aria-busy="true"><div class="portal-view-loading-card"><span class="portal-view-loading-spinner" aria-hidden="true"></span><strong id="portalViewLoadingTitle">Loading page...</strong></div></div>
     <main class="content">
+      <aside class="application-live-notice" id="applicationLiveNotice" hidden aria-label="New application notification">
+        <div><strong>New parent application</strong><span id="applicationLiveNoticeMessage" aria-live="polite"></span></div>
+        <div class="application-live-notice-actions"><button class="primary" type="button" data-view-link="applications">Review applications</button><button class="secondary" type="button" id="dismissApplicationNotice">Dismiss</button></div>
+      </aside>
       <section class="view active" id="dashboard"><div class="page-head"><div><div class="eyebrow">Overview</div><h1>Good morning, school admin</h1><p>A clear view of your school, ready for your first records.</p></div><div class="actions"><button class="secondary admin-only" id="copyPortalLink" type="button">Copy school portal link</button><button class="secondary admin-only" id="copyApplicationLink" type="button">Copy application link</button><button class="secondary admin-only" data-modal="invite">+ Invite team</button><button class="primary admin-only" data-modal="student">+ Add student</button></div></div><div class="grid stats"><div class="card stat"><span class="stat-icon">S</span><div class="stat-label">Total students</div><div class="stat-value" id="studentCount">0</div><div class="stat-note" id="studentCountNote">No records yet</div></div><div class="card stat"><span class="stat-icon">E</span><div class="stat-label">Employees</div><div class="stat-value" id="employeeCount">0</div><div class="stat-note" id="employeeCountNote">Build your team</div></div><div class="card stat"><span class="stat-icon">P</span><div class="stat-label">Parents</div><div class="stat-value" id="parentCount">0</div><div class="stat-note" id="parentCountNote">No records yet</div></div><div class="card stat"><span class="stat-icon">&#8358;</span><div class="stat-label">Fees collected</div><div class="stat-value" id="dashboardFeesCollected">NGN 0</div><div class="stat-note" id="dashboardFeesNote">No payments recorded</div></div></div><div class="grid dashboard-grid"><div class="card section-card"><div class="section-title"><h2>Recent activity</h2><a data-view-link="reports">View reports</a></div><div class="empty" id="dashboardActivity"><div><span class="empty-icon">&#8226;</span><strong>Your activity feed is empty</strong>Add students, employees, or payments to see updates here.</div></div></div><div class="card section-card"><div class="section-title"><h2>Today</h2><a data-view-link="calendar">Open calendar</a></div><div class="empty" id="dashboardToday"><div><span class="empty-icon">&#8226;</span><strong>Nothing scheduled</strong>Plan your first school event.</div></div></div></div><div class="card section-card" id="teacherTimetablePanel" hidden><div class="section-title"><div><h2>My timetable</h2><p>Your assigned lessons, refreshed automatically.</p></div></div><div class="table-card"><table><thead><tr><th>Day</th><th>Time</th><th>Class</th><th>Subject</th><th>Room</th></tr></thead><tbody id="teacherTimetableRows"><tr><td class="empty-row" colspan="5">No lessons assigned yet.</td></tr></tbody></table></div></div></section>
       <section class="view intelligence-view" id="intelligence">
         <div class="intel-hero"><div><div class="intel-eyebrow">School performance · Enterprise</div><h1>Clasten Intelligence</h1><p>Evidence-based signals from this campus’s records. Indicators support qualified staff review and never make decisions about students automatically.</p></div><div class="actions"><button class="secondary" type="button" id="exportIntelligencePdf">Export PDF</button><button class="secondary" type="button" id="exportIntelligenceXlsx">Export Excel workbook</button><button class="secondary" type="button" id="exportIntelligenceCsv">Export CSV</button><button class="secondary" type="button" id="refreshIntelligence">Refresh insights</button></div></div>
@@ -2049,8 +2194,81 @@
       activeCampusId=result.activeCampusId||requestedCampusId;serverToday=result.serverToday||serverToday;studentUsage=result.studentUsage||studentUsage;
       if(user){user.activeCampusId=activeCampusId;if(currentUser&&String(currentUser.email||"").toLowerCase()===String(user.email||"").toLowerCase())sessionStorage.setItem("scholaroCurrentUser",JSON.stringify(user))}
       if(initialResult&&Array.isArray(initialResult.messages))messages.splice(0,messages.length,...initialResult.messages);
+      if(recordTypes.includes("application"))observeApplications(data.application,true);
       persist();renderCampusSwitcher();renderData();renderOperationalData();renderDashboardTotals();renderCampusManagement();
     }
+    let applicationNotificationScope="",applicationNotificationsInitialized=false,applicationNotificationRequest=null;
+    const observedApplicationIds=new Set(),unreadApplicationIds=new Set();
+    function syncApplicationNotificationScope(user=currentUser){
+      const nextScope=user?[user.tenantId||user.schoolCode,user.email,user.role||user.type,user.activeCampusId||activeCampusId].map(value=>String(value||"").trim().toLowerCase()).join("|"):"";
+      if(nextScope===applicationNotificationScope)return;
+      applicationNotificationScope=nextScope;applicationNotificationsInitialized=false;observedApplicationIds.clear();unreadApplicationIds.clear();
+      const notice=$("#applicationLiveNotice");if(notice)notice.hidden=true;
+      updateApplicationsNavigationBadge();
+    }
+    function applicationNotificationId(application){return String(application?.reference||application?.id||"").trim()}
+    function isPendingApplication(application){return ["submitted","under review"].includes(String(application?.status||"Submitted").trim().toLowerCase())}
+    function updateApplicationsNavigationBadge(){
+      const button=$("#mainNav [data-view='applications']");if(!button)return;
+      const count=unreadApplicationIds.size;let badge=button.querySelector(".nav-count-badge");
+      button.setAttribute("aria-label",count?`Applications, ${count} unread`:"Applications");
+      if(!count){badge?.remove();return}
+      if(!badge){badge=document.createElement("span");badge.className="nav-count-badge";badge.setAttribute("aria-hidden","true");button.insertBefore(badge,button.firstChild)}
+      badge.textContent=count>99?"99+":String(count);
+    }
+    function updateNavigationGroups(){
+      $$("#mainNav [data-nav-group]").forEach(group=>{
+        const hasVisibleItem=[...group.querySelectorAll(".nav-submenu button")].some(button=>!button.hidden&&button.style.display!=="none");
+        group.hidden=!hasVisibleItem;
+      });
+    }
+    function observeApplications(applications,notifyNew=false){
+      if(currentUser?.role!=="admin"){syncApplicationNotificationScope(null);return}
+      syncApplicationNotificationScope(currentUser);
+      const list=Array.isArray(applications)?applications:[],pending=list.filter(isPendingApplication),pendingIds=new Set(pending.map(applicationNotificationId).filter(Boolean));
+      const allIds=new Set(list.map(applicationNotificationId).filter(Boolean));
+      if(!applicationNotificationsInitialized){
+        pendingIds.forEach(id=>unreadApplicationIds.add(id));
+        applicationNotificationsInitialized=true;
+      }else{
+        const newlyReceived=[...pendingIds].filter(id=>!observedApplicationIds.has(id));
+        newlyReceived.forEach(id=>unreadApplicationIds.add(id));
+        for(const id of unreadApplicationIds)if(!pendingIds.has(id))unreadApplicationIds.delete(id);
+        if(notifyNew&&newlyReceived.length&&!$("#applications").classList.contains("active")){
+          const notice=$("#applicationLiveNotice");
+          $("#applicationLiveNoticeMessage").textContent=newlyReceived.length===1?"One application is ready for review.":"Several applications are ready for review.";
+          notice.hidden=false;
+        }
+      }
+      if($("#applications").classList.contains("active")){unreadApplicationIds.clear();$("#applicationLiveNotice").hidden=true}
+      observedApplicationIds.clear();allIds.forEach(id=>observedApplicationIds.add(id));
+      updateApplicationsNavigationBadge();
+    }
+    function markApplicationsRead(){
+      unreadApplicationIds.clear();
+      (data.application||[]).map(applicationNotificationId).filter(Boolean).forEach(id=>observedApplicationIds.add(id));
+      updateApplicationsNavigationBadge();
+      $("#applicationLiveNotice").hidden=true;
+    }
+    async function refreshApplicationNotifications(){
+      if(!currentUser||currentUser.role!=="admin"||document.visibilityState!=="visible")return;
+      syncApplicationNotificationScope(currentUser);
+      if(applicationNotificationRequest)return applicationNotificationRequest;
+      const userAtStart=currentUser,campusAtStart=String(activeCampusId||currentUser.activeCampusId||"campus-default");
+      applicationNotificationRequest=(async()=>{
+        const result=await apiRequest("getRecords",{recordTypes:["application"],campusId:campusAtStart});
+        if(currentUser!==userAtStart||String(activeCampusId||"campus-default")!==campusAtStart)return;
+        if(!Array.isArray(result.records?.application))throw new Error("The school server returned no application records.");
+        data.application=result.records.application;
+        observeApplications(data.application,true);
+        if($("#applications").classList.contains("active")){renderApplications();renderAdmissionsSummary()}
+      })();
+      try{await applicationNotificationRequest}finally{applicationNotificationRequest=null}
+    }
+    $("#dismissApplicationNotice").addEventListener("click",()=>{$("#applicationLiveNotice").hidden=true});
+    const navigationGroupObserver=new MutationObserver(updateNavigationGroups);
+    navigationGroupObserver.observe($("#mainNav"),{attributes:true,childList:true,subtree:true,attributeFilter:["hidden","style"]});
+    updateNavigationGroups();
     function refreshSchoolRecords(){
       if(schoolRecordsRefreshPromise)return schoolRecordsRefreshPromise;
       if(Date.now()-lastSchoolRecordsRefreshAt<15000)return Promise.resolve();
@@ -2795,7 +3013,7 @@
     function activeViewStorageKey(user){return`scholaroActiveView:${encodeURIComponent(String(user?.tenantId||"").toLowerCase())}:${encodeURIComponent(String(user?.email||"").toLowerCase())}`}
     function getSavedViewFor(user){const id=localStorage.getItem(activeViewStorageKey(user))||"dashboard",admin=user?.role==="admin",teacher=user?.role==="employee"&&/teacher/i.test(user?.jobRole||""),enterprise=String(user?.plan||"").toLowerCase()==="enterprise",parent=user?.role==="parent"&&enterprise,allowed=admin||id==="dashboard"||id==="inbox"||(teacher&&["attendance","timetable"].includes(id))||(teacher&&enterprise&&id==="intelligence")||(user?.role==="employee"&&id==="employeeLeave")||(parent&&id==="parentReportCards");if(!allowed||!$("#"+id)||id==="fees"&&!schoolHasFeature("fees")||id==="reportCards"&&!schoolHasFeature("reportCards")||id==="campuses"&&user?.isCampusOwner!==true||id==="intelligence"&&!enterprise)return"dashboard";return id}
     function showView(id){const admin=currentUser?.role==="admin",teacher=currentUser?.role==="employee"&&/teacher/i.test(currentUser?.jobRole||""),parent=currentUser?.role==="parent"&&schoolHasFeature("reportCards"),allowed=admin||id==="dashboard"||id==="inbox"||(teacher&&["attendance","timetable"].includes(id))||(currentUser?.role==="employee"&&id==="employeeLeave")||(parent&&id==="parentReportCards");if(!allowed||!$("#"+id)||id==="campuses"&&currentUser?.isCampusOwner!==true)return;if(id==="fees"&&!schoolHasFeature("fees")){requestFeatureUpgrade("fees");return}if(id==="reportCards"&&!schoolHasFeature("reportCards")){requestFeatureUpgrade("reportCards");return}$$(".view").forEach(v=>v.classList.toggle("active",v.id===id));$$(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===id));$("#mainNav").classList.remove("open");if(id==="parentReportCards")renderParentReportCards();if(currentUser){savedView=id;sessionStorage.setItem("scholaroActiveView",id);localStorage.setItem(activeViewStorageKey(currentUser),id)}window.scrollTo({top:0,behavior:"smooth"})}
-    $$(".nav button").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));$$("[data-view-link]").forEach(a=>a.addEventListener("click",()=>showView(a.dataset.viewLink)));$("#menuToggle").addEventListener("click",()=>$("#mainNav").classList.toggle("open"));
+    $$(".nav button").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));$$("[data-view-link]").forEach(a=>a.addEventListener("click",()=>showView(a.dataset.viewLink)));function setMainNavigationOpen(open){const nav=$("#mainNav"),button=$("#menuToggle");nav.classList.toggle("open",open);button.setAttribute("aria-expanded",String(open));button.setAttribute("aria-label",open?"Close menu":"Open menu")}$("#menuToggle").setAttribute("aria-controls","mainNav");$("#menuToggle").setAttribute("aria-expanded","false");$("#menuToggle").addEventListener("click",()=>setMainNavigationOpen(!$("#mainNav").classList.contains("open")));document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("#mainNav").classList.contains("open")){setMainNavigationOpen(false);$("#menuToggle").focus()}});
     const forms={parentPayment:{title:"Pay school fees",desc:"Select a school fee type. The amount is set by the school.",fields:[["studentName","Student name","select",true],["studentId","Student ID","text",true],["feePlanId","Fee type","select",true],["amount","Amount (NGN )","number",true],["paidFor","Fee description","text",true],["paymentMethod","Payment method","select",true],["reference","Payment reference","text",false],["paymentDate","Payment date","date",true]]},student:{title:"Add student",desc:"Create a complete learner profile. The Student ID is generated automatically when you save.",fields:[["firstName","First name","text",true],["lastName","Last name","text",true],["studentId","Student ID (auto-generated)","text",false],["dob","Date of birth","date",false],["className","Class / year","text",true],["guardian","Parent / guardian","text",false],["phone","Guardian phone","tel",false],["passport","Passport photograph","file",true],["address","Home address","textarea",false]]},employee:{title:"Add employee",desc:"Add a member to your school team.",fields:[["name","Full name","text",true],["email","Work email","email",true],["password","Login password","password",true],["role","Role","select",true],["department","Department","select",true],["phone","Phone number","tel",false],["startDate","Start date","date",false],["passport","Passport photograph","file",true],["address","Address","textarea",false]]},parent:{title:"Add parent or guardian",desc:"Save contact and relationship details.",fields:[["name","Full name","text",true],["relationship","Relationship","text",true],["phone","Phone number","tel",true],["email","Email","email",true],["password","Login password","password",true],["occupation","Occupation","text",false],["passport","Passport photograph","file",true],["address","Home address","textarea",false]]},invite:{title:"Invite team member",desc:"Send a detailed invitation to your school workspace.",fields:[["name","Full name","text",true],["email","Email address","email",true],["role","Access role","select",true],["message","Personal message","textarea",false]]},announcement:{title:"Create announcement",desc:"Send a message to everyone or one specific member of your school.",fields:[["audience","Send to","select",true],["recipient","Specific recipient","text",false],["subject","Announcement subject","text",true],["message","Announcement message","textarea",true],["sendDate","Send date","date",false]]},application:{title:"New application",desc:"Capture a complete prospective student profile for admission review.",fields:[["firstName","Student first name","text",true],["middleName","Middle name","text",false],["lastName","Student last name","text",true],["preferredName","Preferred name","text",false],["dob","Date of birth","date",true],["gender","Gender","select",true],["nationality","Nationality","text",false],["previousSchool","Previous school","text",false],["className","Applying for class","text",true],["entryTerm","Entry term","select",true],["guardianName","Parent / guardian name","text",true],["relationship","Relationship to student","select",true],["guardianEmail","Guardian email","email",true],["phone","Primary contact phone","tel",true],["alternatePhone","Alternate phone","tel",false],["address","Home address","textarea",true],["emergencyContact","Emergency contact name","text",false],["emergencyPhone","Emergency contact phone","tel",false],["medicalConditions","Medical conditions or allergies","textarea",false],["specialNeeds","Learning needs or support","textarea",false],["documents","Documents provided","textarea",false],["notes","Application notes","textarea",false]]},academic:{title:"Add academic item",desc:"Set up a class, subject, or fee plan.",fields:[["itemType","Item type","select",true],["name","Name","text",true],["code","Code","text",false],["description","Description","textarea",false]]},feePlan:{title:"Add fee type",desc:"Set the fee parents can select in their school portal.",fields:[["name","Fee type name","text",true],["amount","Amount (NGN)","number",true],["description","Description","textarea",false],["active","Status","select",true]]},attendance:{title:"Record attendance",desc:"Log attendance for a school day.",fields:[["date","Date","date",true],["className","Class","text",true],["present","Students present","number",true],["absent","Students absent","number",true],["notes","Notes","textarea",false]]},fee:{title:"Record fee payment",desc:"Record a naira payment against a learner.",fields:[["student","Student name","text",true],["amount","Amount (NGN )","number",true],["date","Payment date","date",true],["method","Payment method","select",true],["reference","Receipt reference","text",false]]},event:{title:"Add calendar event",desc:"Schedule a term, meeting, or school activity.",fields:[["title","Event title","text",true],["date","Date","date",true],["time","Time","time",false],["type","Event type","select",true],["notes","Details","textarea",false]]}};
     forms.parentPayment={title:"Pay school fees with Paystack",desc:"Select a student and fee. You will be redirected to your school's secure Paystack checkout.",fields:[["academicYear","Academic year","text",true],["term","Term","select",true],["studentName","Student name","select",true],["studentId","Student ID","text",true],["feePlanId","Fee type","select",true],["amount","Amount (NGN )","number",true],["paidFor","Fee description","text",true]]};
     forms.attendance={title:"Record student attendance",desc:"Record one attendance status for one student on a selected date.",fields:[["date","Date","date",true],["studentId","Student","select",true],["status","Attendance status","select",true],["studentName","Student name","hidden",true],["className","Class","hidden",true],["notes","Notes","textarea",false]]};
@@ -3793,7 +4011,9 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
     openModal=function(type,record=null){openModalConnectedBase(type,record);if(type==="employee"){const hidden=$("#formFields #permissions"),saved=Array.isArray(record?.permissions)?record.permissions:String(record?.permissions||"").split(/[,|]/).map(value=>value.trim()).filter(Boolean);$$("[data-employee-permission]").forEach(input=>{input.checked=saved.includes(input.value);input.onchange=()=>{hidden.value=$$("[data-employee-permission]:checked").map(item=>item.value).join(",")}});if(hidden)hidden.value=saved.join(",")}if(type==="announcement"&&record)$("#formFields #actionView").value=record.actionView||""};
     function ensureConnectedPortalViews(){
       if($("#connectedPortalViews"))return;
-      $("#mainNav").insertAdjacentHTML("beforeend",'<button class="parent-fee-access" data-view="parentFees" hidden>Fees</button><button class="grade-access" data-view="gradeEntry" hidden>Grade entry</button><button class="finance-access" data-view="fees" hidden>Finance</button>');
+      $("#mainNav [data-nav-group='families'] .nav-submenu").insertAdjacentHTML("beforeend",'<button class="parent-fee-access" data-view="parentFees" hidden>Fees</button>');
+      $("#mainNav [data-nav-group='learning'] .nav-submenu").insertAdjacentHTML("beforeend",'<button class="grade-access" data-view="gradeEntry" hidden>Grade entry</button>');
+      $("#mainNav [data-nav-group='finance'] .nav-submenu").insertAdjacentHTML("beforeend",'<button class="finance-access" data-view="fees" hidden>Finance</button>');
       $("#mainNav").addEventListener("click",event=>{const button=event.target.closest(".parent-fee-access,.grade-access,.finance-access");if(button)showView(button.dataset.view)});
       $(".content").insertAdjacentHTML("beforeend",'<section class="view" id="parentFees"><div class="page-head"><div><div class="eyebrow">Family finance</div><h1>Fees, invoices & receipts</h1><p>Review each linked child’s invoice, partial payments, balance, and receipts.</p></div><div class="actions"><button class="secondary" type="button" id="refreshParentFees">Refresh fees</button></div></div><div class="grid stats" id="parentFeeSummary"></div><div class="card section-card"><div class="section-title"><h2>Invoices by child</h2></div><div id="parentInvoiceList"></div></div><div class="card section-card connected-section"><div class="section-title"><h2>Other receipts</h2></div><div id="parentUnlinkedPayments"></div></div></section><section class="view" id="gradeEntry"><div class="page-head"><div><div class="eyebrow">Teaching & learning</div><h1>Subject grade entry</h1><p>Enter results only for your assigned class and subjects. Submissions are pending administrator review.</p></div></div><form class="card section-card grade-entry-form" id="gradeEntryForm"><div class="form-grid"><div class="field"><label for="gradeEntryStudent">Student</label><select id="gradeEntryStudent" required></select></div><div class="field"><label for="gradeEntryMode">Entry method</label><select id="gradeEntryMode"><option value="multiple">Multiple subjects</option><option value="single">One subject at a time</option></select></div><div class="field" id="gradeEntrySingleSubjectField"><label for="gradeEntrySubject">Assigned subject</label><select id="gradeEntrySubject"></select></div><div class="field" id="gradeEntrySingleScoreField"><label for="gradeEntryScore">Score (0-100)</label><input id="gradeEntryScore" type="number" min="0" max="100" step="0.01"></div><div class="field full" id="gradeEntryMultipleSubjectsField"><label>Subject scores (0-100)</label><div id="gradeEntrySubjectScores"></div><small>Enter a score for each subject you teach; leave ungraded subjects blank.</small></div><div class="field"><label for="gradeEntryTerm">Term</label><select id="gradeEntryTerm" required><option>First term</option><option>Second term</option><option>Third term</option></select></div><div class="field"><label for="gradeEntryYear">Academic year</label><input id="gradeEntryYear" required></div></div><p class="auth-status" id="gradeEntryStatus" role="status"></p><div class="form-foot"><button class="primary" type="submit">Submit grades for review</button></div></form><div class="card table-card"><table><thead><tr><th>Student</th><th>Subject</th><th>Score</th><th>Term / year</th><th>Status</th></tr></thead><tbody id="employeeGradeRows"></tbody></table></div></section>');
       $("#reports .stats").insertAdjacentHTML("afterend",'<div class="connected-filters" id="reportFilters"><label class="field"><span>From date</span><input class="filter" type="date" id="reportFrom"></label><label class="field"><span>To date</span><input class="filter" type="date" id="reportTo"></label><label class="field"><span>Class</span><select class="filter" id="reportClass"><option value="all">All classes</option></select></label><label class="field"><span>Academic year</span><select class="filter" id="reportYear"><option value="all">All years</option></select></label><label class="field"><span>Term</span><select class="filter" id="reportTerm"><option value="all">All terms</option><option>First term</option><option>Second term</option><option>Third term</option></select></label></div><div class="grid stats" id="reportSummary"></div><div class="card section-card connected-section"><h2>Attendance by class and date</h2><div class="table-card connected-table"><table><thead><tr><th>Date</th><th>Class</th><th>Present</th><th>Absent</th><th>Late</th><th>Excused</th></tr></thead><tbody id="reportAttendanceRows"></tbody></table></div></div><div class="card section-card connected-section"><h2>Fee collection by fee type</h2><div class="table-card connected-table"><table><thead><tr><th>Fee type</th><th>Invoices</th><th>Collected</th><th>Outstanding</th></tr></thead><tbody id="reportFeeRows"></tbody></table></div></div><div class="card section-card connected-section"><h2>Report-card completion</h2><div class="table-card connected-table"><table><thead><tr><th>Class</th><th>Active students</th><th>Completed</th><th>Completion</th></tr></thead><tbody id="reportCompletionRows"></tbody></table></div></div>');
@@ -5056,7 +5276,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
     }
     async function loadPortalView(viewId,button=null){
       if(!currentUser)return;
-      const request=++portalNavigationRequest,label=button?.textContent.trim()||$("#"+viewId+" .page-head h1")?.textContent.trim()||viewId,loader=$("#portalViewLoading");
+      const request=++portalNavigationRequest,label=button?.dataset.navLabel||button?.textContent.trim()||$("#"+viewId+" .page-head h1")?.textContent.trim()||viewId,loader=$("#portalViewLoading");
       if(portalNavigationButton)portalNavigationButton.removeAttribute("aria-busy");
       portalNavigationButton=button;
       button?.setAttribute("aria-busy","true");
@@ -5233,6 +5453,20 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
         return;
       }
       showViewSignatureBase(id);
+    };
+    const showViewNavigationBase=showView;
+    showView=function(id){
+      showViewNavigationBase(id);
+      if(activeAppViewId()!==id)return;
+      if(id==="applications")markApplicationsRead();
+      setMainNavigationOpen(false);
+      $$("#mainNav .nav-group[open]").forEach(group=>group.open=false);
+      updateNavigationGroups();
+    };
+    const applyAccessApplicationsBase=applyAccess;
+    applyAccess=function(syncMessages=true){
+      applyAccessApplicationsBase(syncMessages);
+      syncApplicationNotificationScope(currentUser);
     };
     const getSavedViewForSignatureBase=getSavedViewFor;
     getSavedViewFor=function(user){
@@ -5463,7 +5697,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
     const landingPlanTable=$("#pricing .landing-comparison tbody");
     if(landingPlanTable)landingPlanTable.insertAdjacentHTML("beforeend",'<tr><th scope="rowgroup" colspan="4" style="text-align:left;background:#f5f8fa;color:#20344d">Connected school tools</th></tr><tr><td>Parent Connect: linked-child messages and attendance</td><td>Included</td><td>Included</td><td>Included</td></tr><tr><td>Parent Connect: fee invoices, balances, and payment receipts</td><td>—</td><td>Included</td><td>Included</td></tr><tr><td>Parent Connect: published report cards</td><td>—</td><td>—</td><td>Included</td></tr><tr><td>Autopilot attendance follow-ups and owner operations digest</td><td>Included</td><td>Included</td><td>Included</td></tr><tr><td>Autopilot overdue-fee reminders</td><td>—</td><td>Included</td><td>Included</td></tr><tr><td>Command Centre campus comparisons</td><td>—</td><td>—</td><td>Included</td></tr><tr><td>Student Success Predictor staff-review signals</td><td>—</td><td>—</td><td>Included</td></tr><tr><td>PDF and Excel Intelligence exports</td><td>—</td><td>—</td><td>Included</td></tr>');
     initializeHeaderClock();
-    $("#signupPlan").disabled=true;$("#signupPlan").innerHTML='<option value="">Loading plan prices...</option>';$("#signupSubmit").disabled=true;loadSignupPlans();if(isAdmissionsPublicRoute)initializeAdmissionsPublicRoute();else{initializeSchoolPortal();const restoreTask=restoreSchoolSession();restoreTask.then(speakLandingWelcome);if(pageParams.has("paymentReturn"))restoreTask.then(handlePaystackReturn);if(pageParams.has("feePaymentReturn"))restoreTask.then(handleSchoolFeePaystackReturn)}renderCalendar();renderData();renderOperationalData();renderDashboardTotals();if(APP_SCRIPT_URL)setInterval(()=>{const canRefresh=currentUser?.role==="admin"||currentUser?.role==="employee";if(document.visibilityState==="visible"&&currentUser&&canRefresh)refreshSchoolRecords().catch(error=>console.error(`Could not refresh school dashboard: ${error.message}`))},60000);if(startupWarnings.length){startupWarnings.forEach(warning=>console.error(warning));toast("Some saved browser data needed repair. The app opened and saved recovery copies of unreadable data.")} 
+    $("#signupPlan").disabled=true;$("#signupPlan").innerHTML='<option value="">Loading plan prices...</option>';$("#signupSubmit").disabled=true;loadSignupPlans();if(isAdmissionsPublicRoute)initializeAdmissionsPublicRoute();else{initializeSchoolPortal();const restoreTask=restoreSchoolSession();restoreTask.then(speakLandingWelcome);if(pageParams.has("paymentReturn"))restoreTask.then(handlePaystackReturn);if(pageParams.has("feePaymentReturn"))restoreTask.then(handleSchoolFeePaystackReturn)}renderCalendar();renderData();renderOperationalData();renderDashboardTotals();if(APP_SCRIPT_URL){setInterval(()=>{const canRefresh=currentUser?.role==="admin"||currentUser?.role==="employee";if(document.visibilityState==="visible"&&currentUser&&canRefresh)refreshSchoolRecords().catch(error=>console.error(`Could not refresh school dashboard: ${error.message}`))},60000);setInterval(()=>refreshApplicationNotifications().catch(error=>console.error(`Could not check for new applications: ${error.message}`)),20000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshApplicationNotifications().catch(error=>console.error(`Could not check for new applications: ${error.message}`))})}if(startupWarnings.length){startupWarnings.forEach(warning=>console.error(warning));toast("Some saved browser data needed repair. The app opened and saved recovery copies of unreadable data.")}
   </script>
 </body>
 </html>
