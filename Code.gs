@@ -70,7 +70,7 @@ function setup() {
   }
   const registry = openSpreadsheetById_(registryId);
   ensureHeadersIn_(registry, TENANTS, [
-    "tenantId", "schoolName", "schoolCode", "spreadsheetId", "adminEmail",
+    "tenantId", "schoolName", "schoolCode", "schoolSlug", "spreadsheetId", "adminEmail",
     "plan", "billingPeriod", "subscriptionStatus", "trialEndsAt", "paidThrough",
     "createdAt", "portalLogo", "schoolProfilePicture", "portalBackgroundImage", "brandColor", "brandingSetupCompleted",
     "termsVersion", "termsAcceptedAt"
@@ -2013,7 +2013,7 @@ function submitSupportFeedback_(body) {
 }
 
 function getSchoolPortal_(schoolCode) {
-  const tenant = findTenant_(schoolCode);
+  const tenant = findTenant_(schoolCode) || findTenantBySlug_(schoolCode);
   if (!tenant) {
     return { ok: false, error: "This school portal could not be found. Check the link or contact your school." };
   }
@@ -2023,6 +2023,7 @@ function getSchoolPortal_(schoolCode) {
     ok: true,
     school: {
       schoolCode: tenant.schoolCode || tenant.tenantId,
+      schoolSlug: tenant.schoolSlug || "",
       schoolName: tenant.schoolName || "School",
       logo: tenant.portalLogo || "",
       backgroundImage: tenant.portalBackgroundImage || "",
@@ -3410,6 +3411,7 @@ function createLoginSession_(account, tenant, activeCampusId, campusPinSetupRequ
     ok: true, user: account, authToken: authToken,
     expiresAt: expiresAt,
     schoolName: tenant.schoolName, tenantId: tenant.tenantId,
+    schoolSlug: tenant.schoolSlug || "",
     subscriptionStatus: tenant.subscriptionStatus,
     accessActive: isSubscriptionUsable_(tenant),
     billingPeriod: tenant.billingPeriod,
@@ -9501,7 +9503,7 @@ function registrySheet_() {
   const registryId = String(PropertiesService.getScriptProperties().getProperty("MASTER_SPREADSHEET_ID") || "");
   if (!registryId) throw new Error("Run setup() to configure the school registry.");
   return ensureHeadersIn_(openSpreadsheetById_(registryId), TENANTS, [
-    "tenantId", "schoolName", "schoolCode", "spreadsheetId", "adminEmail",
+    "tenantId", "schoolName", "schoolCode", "schoolSlug", "spreadsheetId", "adminEmail",
     "plan", "billingPeriod", "subscriptionStatus", "trialEndsAt", "paidThrough",
     "createdAt", "portalLogo", "schoolProfilePicture", "portalBackgroundImage", "brandColor", "brandingSetupCompleted",
     "termsVersion", "termsAcceptedAt"
@@ -9525,6 +9527,15 @@ function ensureHeadersIn_(spreadsheet, name, headers) {
 
 function normalizeSchoolCode_(value) {
   return String(value || "").toLowerCase().trim().replace(/[^a-z0-9-]/g, "").replace(/-+/g, "-").replace(/^-|-$/g, "");
+}
+
+function findTenantBySlug_(schoolSlug) {
+  const normalizedSlug = normalizeSchoolCode_(schoolSlug);
+  if (!normalizedSlug) return null;
+  const tenant = tenantRows_().find(row =>
+    normalizeSchoolCode_(row.schoolSlug) === normalizedSlug
+  );
+  return tenant ? { ...tenant } : null;
 }
 
 function readRowsFrom_(sheet) {
@@ -9628,10 +9639,12 @@ function prepareSignupDetails_(body, identity) {
     if (!price || price <= 0) return { ok: false, error: "Pricing for this plan and billing period is not configured yet. Choose another option or start a free trial." };
   }
   const requestedCode = normalizeSchoolCode_(body.schoolCode || schoolName);
+  const requestedSlug = normalizeSchoolCode_(schoolName).slice(0, 60).replace(/-+$/g, "");
   const schoolCode = requestedCode.length < 3
     ? ""
     : `${requestedCode}-${Utilities.getUuid().slice(0, 4).replace(/-/g, "").toLowerCase()}`;
   if (!schoolCode) return { ok: false, error: "Enter a school code with at least three letters or numbers." };
+  if (requestedSlug.length < 3) return { ok: false, error: "The school name must contain at least three letters or numbers to create its portal link." };
   if (findTenant_(schoolCode)) return { ok: false, error: "That school code is already in use. Choose another." };
   return {
     ok: true,
@@ -9642,6 +9655,8 @@ function prepareSignupDetails_(body, identity) {
       password: password,
       requestedSchoolCode: requestedCode,
       schoolCode: schoolCode,
+      requestedSchoolSlug: requestedSlug,
+      publicUrl: String(body.publicUrl || ""),
       plan: plan,
       signupMode: signupMode,
       billingPeriod: billingPeriod,
@@ -9714,12 +9729,22 @@ function provisionSchoolSignup_(signup) {
   const properties = PropertiesService.getScriptProperties();
   const provisioningKey = `school-provisioning:${cacheKey_(signup.schoolCode)}`;
   const provisioningToken = Utilities.getUuid();
-  let existingTenant, claimedProvisioning = false;
+  let existingTenant, claimedProvisioning = false, slugReservation;
   const provisioningLock = LockService.getScriptLock();
   provisioningLock.waitLock(5000);
   try {
     existingTenant = findTenant_(signup.schoolCode);
-    if (!existingTenant) {
+    if (existingTenant) {
+      if (String(existingTenant.adminEmail || "").toLowerCase() !== signup.email) {
+        return { ok: false, error: "That school code is now in use. Contact support to complete setup." };
+      }
+      if (existingTenant.schoolSlug) {
+        signup.schoolSlug = existingTenant.schoolSlug;
+      } else {
+        slugReservation = claimSchoolSlug_(signup, properties);
+        signup.schoolSlug = slugReservation.slug;
+      }
+    } else {
       const currentReservation = properties.getProperty(provisioningKey);
       if (currentReservation) {
         let expiresAt = 0;
@@ -9737,26 +9762,32 @@ function provisionSchoolSignup_(signup) {
         expiresAt: Date.now() + 10 * 60 * 1000
       }));
       claimedProvisioning = true;
+      slugReservation = claimSchoolSlug_(signup, properties);
+      signup.schoolSlug = slugReservation.slug;
     }
   } finally {
     provisioningLock.releaseLock();
   }
   if (existingTenant) {
-    if (String(existingTenant.adminEmail || "").toLowerCase() !== signup.email) {
-      return { ok: false, error: "That school code is now in use. Contact support to complete setup." };
+    if (!existingTenant.schoolSlug) {
+      updateTenant_(signup.schoolCode, {
+        schoolSlug: signup.schoolSlug,
+        termsVersion: signup.termsVersion,
+        termsAcceptedAt: signup.termsAcceptedAt
+      });
     }
-    updateTenant_(signup.schoolCode, {
-      termsVersion: signup.termsVersion,
-      termsAcceptedAt: signup.termsAcceptedAt
-    });
+    if (slugReservation) properties.deleteProperty(slugReservation.key);
+    const emailResult = sendSchoolRegistrationEmail_(signup, existingTenant);
     return {
       ok: true,
       schoolCode: signup.schoolCode,
+      schoolSlug: signup.schoolSlug,
+      portalUrl: emailResult.portalUrl,
       message: signup.signupMode === "paid"
         ? "Your school account was already created. Sign in to pay for your selected plan and open your school workspace."
         : "Your school account was already created. Sign in with your school code and administrator account.",
       signupMode: signup.signupMode || "trial",
-      setupWarning: SCHOOL_DATA_EDIT_NOTICE
+      setupWarning: [SCHOOL_DATA_EDIT_NOTICE, emailResult.emailWarning].filter(Boolean).join(" ")
     };
   }
 
@@ -9774,7 +9805,7 @@ function provisionSchoolSignup_(signup) {
   });
   upsertTenant_({
     tenantId: signup.schoolCode, schoolName: signup.schoolName,
-    schoolCode: signup.schoolCode, spreadsheetId: spreadsheet.getId(),
+    schoolCode: signup.schoolCode, schoolSlug: signup.schoolSlug, spreadsheetId: spreadsheet.getId(),
     adminEmail: signup.email, plan: signup.plan, billingPeriod: signup.billingPeriod || "annual",
     subscriptionStatus: signup.signupMode === "paid" ? "pending_payment" : "trial",
     trialEndsAt: signup.signupMode === "paid" ? "" : new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
@@ -9785,15 +9816,95 @@ function provisionSchoolSignup_(signup) {
     const reservation = JSON.parse(properties.getProperty(provisioningKey) || "{}");
     if (reservation.token === provisioningToken) properties.deleteProperty(provisioningKey);
   }
+  if (slugReservation) properties.deleteProperty(slugReservation.key);
+  const createdTenant = findTenant_(signup.schoolCode);
+  const emailResult = sendSchoolRegistrationEmail_(signup, createdTenant);
   return {
     ok: true,
     schoolCode: signup.schoolCode,
+    schoolSlug: signup.schoolSlug,
+    portalUrl: emailResult.portalUrl,
     message: signup.signupMode === "paid"
       ? "School account created. Sign in to pay for your selected plan and open your school workspace."
       : "School account created. Sign in with your school code and administrator account.",
     signupMode: signup.signupMode || "trial",
-    setupWarning: SCHOOL_DATA_EDIT_NOTICE
+    setupWarning: [SCHOOL_DATA_EDIT_NOTICE, emailResult.emailWarning].filter(Boolean).join(" ")
   };
+}
+
+function claimSchoolSlug_(signup, properties) {
+  const baseSlug = String(signup.requestedSchoolSlug || "").slice(0, 60).replace(/-+$/g, "");
+  const rows = tenantRows_();
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const suffix = attempt === 0 ? "" : `-${Utilities.getUuid().replace(/-/g, "").slice(0, 5).toLowerCase()}`;
+    const slug = `${baseSlug.slice(0, 60 - suffix.length)}${suffix}`;
+    const reservedKey = `school-slug-reservation:${slug}`;
+    const reservedSlugs = ["assets", "flags", "index", "favicon", "robots", "sitemap"];
+    const existing = reservedSlugs.includes(slug) || rows.some(row =>
+      normalizeSchoolCode_(row.schoolSlug || row.schoolName) === slug ||
+      normalizeSchoolCode_(row.schoolCode) === slug
+    );
+    const reservation = properties.getProperty(reservedKey);
+    if (reservation) {
+      let expiresAt = 0;
+      try {
+        expiresAt = Number(JSON.parse(reservation).expiresAt) || 0;
+      } catch (error) {
+        console.warn(`Invalid school URL reservation for "${slug}": ${error.message}`);
+      }
+      if (expiresAt > Date.now()) continue;
+      properties.deleteProperty(reservedKey);
+    }
+    if (existing) continue;
+    properties.setProperty(reservedKey, JSON.stringify({ email: signup.email, expiresAt: Date.now() + 10 * 60 * 1000 }));
+    return { slug: slug, key: reservedKey };
+  }
+  throw new Error("A unique school portal address could not be assigned. Try registering again.");
+}
+
+function sendSchoolRegistrationEmail_(signup, tenant) {
+  const candidateBaseUrl = String(
+    PropertiesService.getScriptProperties().getProperty("PUBLIC_APP_URL") ||
+    signup.publicUrl || ""
+  ).trim();
+  let portalUrl = "";
+  let emailWarning = "";
+  try {
+    portalUrl = schoolPortalUrl_(signup.schoolSlug, candidateBaseUrl);
+    const schoolName = String(tenant && tenant.schoolName || signup.schoolName);
+    const schoolCode = String(tenant && (tenant.schoolCode || tenant.tenantId) || signup.schoolCode);
+    const body = [
+      `Hello ${signup.adminName},`,
+      "",
+      `Your school, ${schoolName}, has been created successfully on Clasten.`,
+      "",
+      `School code: ${schoolCode}`,
+      `School portal: ${portalUrl}`,
+      "",
+      "Share the portal link with your staff and parents. Keep your school code available for sign-in and support."
+    ].join("\n");
+    const htmlBody = `<div style="font-family:Arial,sans-serif;color:#17233b"><h2>Your school has been created</h2><p>Hello ${escapeEmailHtml_(signup.adminName)},</p><p><strong>${escapeEmailHtml_(schoolName)}</strong> has been created successfully on Clasten.</p><p><strong>School code:</strong> ${escapeEmailHtml_(schoolCode)}</p><p><strong>School portal:</strong> <a href="${escapeEmailHtml_(portalUrl)}">${escapeEmailHtml_(portalUrl)}</a></p><p>Share the portal link with your staff and parents. Keep your school code available for sign-in and support.</p></div>`;
+    MailApp.sendEmail({
+      to: signup.email,
+      name: "Clasten",
+      subject: `${schoolName} has been created on Clasten`,
+      body: body,
+      htmlBody: htmlBody
+    });
+  } catch (error) {
+    emailWarning = `The school was created, but its confirmation email could not be sent: ${error.message}`;
+    console.error(`School registration email failed for ${signup.email}: ${error.message}`);
+  }
+  return { portalUrl: portalUrl, emailWarning: emailWarning };
+}
+
+function schoolPortalUrl_(schoolSlug, publicUrl) {
+  const candidateBaseUrl = String(
+    PropertiesService.getScriptProperties().getProperty("PUBLIC_APP_URL") ||
+    publicUrl || ""
+  ).trim();
+  const safeBaseUrl = approvedPaymentReturnUrl_(candidateBaseUrl).replace(/\/+$/, "");
+  return `${safeBaseUrl}/${encodeURIComponent(String(schoolSlug || ""))}`;
 }
 
 function verifySignup_(body) {
@@ -9880,6 +9991,11 @@ function googleSignupComplete_(body) {
     const session = createLoginSession_(account, tenant, DEFAULT_CAMPUS_ID);
     session.signupMode = signup.signupMode;
     session.schoolCode = signup.schoolCode;
+    session.schoolSlug = signup.schoolSlug;
+    session.portalUrl = provisioned.portalUrl || "";
+    session.emailWarning = provisioned.setupWarning && provisioned.setupWarning.indexOf("confirmation email") >= 0
+      ? provisioned.setupWarning
+      : "";
     session.message = signup.signupMode === "paid"
       ? "Your school is ready. Complete payment to activate the selected plan."
       : "Your school trial is ready. Welcome to Clasten.";
