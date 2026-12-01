@@ -1805,7 +1805,7 @@
           if(!result.ok){
             const message=result.error||`${isPublic?"School application":"Apps Script"} request failed`;
             if(["cbtDeleteExam","cbtUpdateExam"].includes(action)&&message==="Unknown action")throw new Error("The connected school server does not yet support this exam action. An administrator must deploy the latest Code.gs web app version, then refresh this page.");
-            if(["googleIdentity","googleSignupStart","googleSignupComplete"].includes(action)&&message==="Unknown action")throw new Error("Google account setup is not available on the connected Apps Script deployment. Deploy the latest Code.gs version, then refresh this page.");
+            if(["googleIdentity","googleSignupStart","googleSignupVerificationRequest"].includes(action)&&message==="Unknown action")throw new Error("Google account setup is not available on the connected Apps Script deployment. Deploy the latest Code.gs version, then refresh this page.");
             const requestError=new Error(message);
             if(result.retryRequired)requestError.retryRequired=true;
             if(Array.isArray(result.retryReferences))requestError.retryReferences=result.retryReferences;
@@ -2072,7 +2072,7 @@
     $("#usePasswordLogin").addEventListener("click",clearPendingGoogleLogin);
     function showAuthForm(id){if(id!=="loginForm"&&pendingGoogleCredential)clearPendingGoogleLogin();["loginForm","signupForm","verifyForm","resetRequestForm","resetCompleteForm"].forEach(formId=>$("#"+formId).hidden=formId!==id);if(id==="signupForm"){["signupPassword","signupConfirmPassword"].forEach(fieldId=>{$("#"+fieldId).required=true;$("#"+fieldId).closest(".field").hidden=false});requestAnimationFrame(renderGoogleSignupButton)}$("#showLogin").classList.toggle("active",id==="loginForm");$("#showSignup").classList.toggle("active",id==="signupForm"&&signupMode==="trial"||id==="verifyForm"&&signupMode==="trial");$("#showPaidSignup").classList.toggle("active",id==="signupForm"&&signupMode==="paid"||id==="verifyForm"&&signupMode==="paid");}
     $("#showLogin").addEventListener("click",()=>{clearCampusLoginPrompt();showAuthForm("loginForm")});$("#showSignup").addEventListener("click",()=>{clearCampusLoginPrompt();setSignupMode("trial");showAuthForm("signupForm")});$("#showPaidSignup").addEventListener("click",async()=>{clearCampusLoginPrompt();setSignupMode("paid");showAuthForm("signupForm");await loadSignupPlans()});
-    let pendingSignupEmail="",pendingSchoolCode="",pendingGoogleSignupChallenge="",signupMode="trial",signupPlans=[],signupPlansLoad=null;
+    let pendingSignupEmail="",pendingSchoolCode="",pendingGoogleSignupChallenge="",pendingGoogleSignupVerification=false,signupMode="trial",signupPlans=[],signupPlansLoad=null;
     const schoolCodeConfirmationKey="scholaroPendingSchoolCodeConfirmation";
     function rememberSchoolCodeConfirmation(result){
       const schoolCode=String(result.schoolCode||result.tenantId||"").trim();
@@ -2322,22 +2322,25 @@
       if(!pendingGoogleSignupChallenge&&$("#signupPassword").value!==$("#signupConfirmPassword").value){setAuthProgress($("#signupStatus"),"The passwords do not match.",false);$("#signupConfirmPassword").focus();return}
       const button=e.currentTarget.querySelector('button[type="submit"]');
       button.disabled=true;
-      setAuthProgress($("#signupStatus"),pendingGoogleSignupChallenge?"Preparing your school workspace...":"Sending verification email...",true);
+      setAuthProgress($("#signupStatus"),"Sending verification email...",true);
       try{
         const signupDetails={schoolName:$("#signupSchool").value.trim(),schoolCode:$("#signupCode").value.trim(),plan:$("#signupPlan").value,signupMode:signupMode,billingPeriod:$("#signupPeriod").value,adminName:$("#signupAdmin").value.trim(),email:$("#signupEmail").value.trim().toLowerCase(),termsAccepted:$("#termsConsent").checked,termsVersion:SCHOLARO_TERMS_VERSION,publicUrl:publicAppBaseUrl()};
         if(pendingGoogleSignupChallenge){
-          const result=await publicApiRequest("googleSignupComplete",{...signupDetails,challenge:pendingGoogleSignupChallenge});
-          rememberSchoolCodeConfirmation(result);
-          setAuthProgress($("#signupStatus"),"Preparing your school workspace...",true);
-          await finishInteractiveLogin(result,{googleSignup:true});
-          restoreGoogleSignupForm(true);
-          showAuthForm("loginForm");
-          if(result.signupMode==="trial")showPendingSchoolCodeConfirmation();
+          const result=await publicApiRequest("googleSignupVerificationRequest",{...signupDetails,challenge:pendingGoogleSignupChallenge});
+          pendingSignupEmail=signupDetails.email;
+          pendingSchoolCode=result.schoolCode;
+          pendingGoogleSignupVerification=true;
+          $("#verifyInstructions").textContent=`${result.message} Enter the 6-digit code sent to ${pendingSignupEmail}. Your school login code will be ${pendingSchoolCode}.`;
+          $("#verifyForm").dataset.email=pendingSignupEmail;
+          restoreGoogleSignupForm(false);
+          setAuthProgress($("#signupStatus"),"",false);
+          showAuthForm("verifyForm");
+          $("#verifyStatus").textContent="";
         }else{
           const result=await apiRequest("signupRequest",{...signupDetails,password:$("#signupPassword").value});
           pendingSignupEmail=signupDetails.email;
           pendingSchoolCode=result.schoolCode;
-          $("#verifyInstructions").textContent=`${result.message} Your school login code will be ${pendingSchoolCode}.`;
+          $("#verifyInstructions").textContent=`${result.message} Enter the 6-digit code sent to ${pendingSignupEmail}. Your school login code will be ${pendingSchoolCode}.`;
           $("#verifyForm").dataset.email=pendingSignupEmail;
           setAuthProgress($("#signupStatus"),"",false);
           showAuthForm("verifyForm");
@@ -2346,7 +2349,37 @@
       }catch(error){if($("#signupForm").hidden&&!$("#loginForm").hidden)setAuthProgress($("#loginStatus"),error.message,false);else setAuthProgress($("#signupStatus"),error.message,false)}
       finally{button.disabled=false}
     });
-    $("#verifyForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button[type="submit"]');button.disabled=true;$("#verifyStatus").textContent="Verifying your email and creating your school workspace...";try{const result=await apiRequest("verifySignup",{email:pendingSignupEmail||e.currentTarget.dataset.email,code:$("#verifyCode").value.trim()});$("#loginSchoolCode").value=result.schoolCode;$("#loginEmail").value=pendingSignupEmail||e.currentTarget.dataset.email;$("#loginStatus").textContent=[result.message,`School code: ${result.schoolCode}.`,result.portalUrl?`School portal: ${result.portalUrl}.`:"",result.setupWarning].filter(Boolean).join(" ");$("#signupForm").reset();$("#termsConsent").checked=false;$("#verifyForm").reset();pendingSignupEmail="";showAuthForm("loginForm")}catch(error){$("#verifyStatus").textContent=error.message}finally{button.disabled=false}});
+    $("#verifyForm").addEventListener("submit",async event=>{
+      event.preventDefault();
+      const button=event.currentTarget.querySelector('button[type="submit"]');
+      button.disabled=true;
+      $("#verifyStatus").textContent="Verifying your email and creating your school workspace...";
+      try{
+        const result=await apiRequest("verifySignup",{email:pendingSignupEmail||event.currentTarget.dataset.email,code:$("#verifyCode").value.trim()});
+        if(pendingGoogleSignupVerification){
+          rememberSchoolCodeConfirmation(result);
+          await finishInteractiveLogin(result,{googleSignup:true});
+          restoreGoogleSignupForm(true);
+          pendingGoogleSignupVerification=false;
+          pendingSignupEmail="";
+          pendingSchoolCode="";
+          $("#verifyForm").reset();
+          showAuthForm("loginForm");
+          if(result.signupMode==="trial")showPendingSchoolCodeConfirmation();
+          return;
+        }
+        $("#loginSchoolCode").value=result.schoolCode;
+        $("#loginEmail").value=pendingSignupEmail||event.currentTarget.dataset.email;
+        $("#loginStatus").textContent=[result.message,`School code: ${result.schoolCode}.`,result.portalUrl?`School portal: ${result.portalUrl}.`:"",result.setupWarning].filter(Boolean).join(" ");
+        $("#signupForm").reset();
+        $("#termsConsent").checked=false;
+        $("#verifyForm").reset();
+        pendingSignupEmail="";
+        pendingSchoolCode="";
+        showAuthForm("loginForm");
+      }catch(error){$("#verifyStatus").textContent=error.message}
+      finally{button.disabled=false}
+    });
     $("#forgotPassword").addEventListener("click",()=>{clearCampusLoginPrompt();showAuthForm("resetRequestForm");$("#resetSchoolCode").value=$("#loginSchoolCode").value.trim();$("#resetEmail").value=$("#loginEmail").value.trim()});
     $("#changeResetDetails").addEventListener("click",()=>showAuthForm("resetRequestForm"));
     let pendingReset={schoolCode:"",email:""};
