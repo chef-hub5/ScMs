@@ -3152,6 +3152,9 @@ function googleLogin_(body) {
   }
 
   const isOwner = isSchoolOwnerAdmin_(account, tenant);
+  if (isOwner && !isPrimaryOwnerTenant_(identity.email, tenant)) {
+    return { ok: false, error: "This email is already registered as the owner of another school. Use that school's school code to sign in." };
+  }
   const loginEntry = body.loginEntry === "schoolPortal" || body.loginEntry === "campusPortal"
     ? body.loginEntry
     : "landing";
@@ -3217,6 +3220,9 @@ function login_(body) {
   account.role = validRoles.includes(role) ? role : validRoles.includes(type) ? type : role;
   account.type = validRoles.includes(type) ? type : account.role;
   const isOwner = isSchoolOwnerAdmin_(account, tenant);
+  if (isOwner && !isPrimaryOwnerTenant_(email, tenant)) {
+    return { ok: false, error: "This email is already registered as the owner of another school. Use that school's school code to sign in." };
+  }
   const loginEntry = body.loginEntry === "schoolPortal" || body.loginEntry === "campusPortal"
     ? body.loginEntry
     : "landing";
@@ -3252,6 +3258,13 @@ function isSchoolOwnerAdmin_(account, tenant) {
     String(account.role || account.type || "").trim().toLowerCase() === "admin" &&
     String(account.email || "").trim().toLowerCase() ===
       String(tenant.adminEmail || "").trim().toLowerCase());
+}
+
+function isPrimaryOwnerTenant_(email, tenant) {
+  const registeredTenant = findTenantByAdminEmail_(email);
+  if (!registeredTenant) return true;
+  return normalizeSchoolCode_(registeredTenant.schoolCode || registeredTenant.tenantId) ===
+    normalizeSchoolCode_(tenant && (tenant.schoolCode || tenant.tenantId));
 }
 
 function campusPinPropertyKey_(tenantId, campusId) {
@@ -9538,6 +9551,16 @@ function findTenantBySlug_(schoolSlug) {
   return tenant ? { ...tenant } : null;
 }
 
+function findTenantByAdminEmail_(email, excludedSchoolCode) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  if (!normalizedEmail) return null;
+  const excludedCode = normalizeSchoolCode_(excludedSchoolCode);
+  return tenantRows_().find(row =>
+    String(row.adminEmail || "").trim().toLowerCase() === normalizedEmail &&
+    (!excludedCode || normalizeSchoolCode_(row.schoolCode || row.tenantId) !== excludedCode)
+  ) || null;
+}
+
 function readRowsFrom_(sheet) {
   const values = readSheetValues_(sheet);
   if (values.length < 2) return [];
@@ -9628,6 +9651,9 @@ function prepareSignupDetails_(body, identity) {
   if (billingPeriod === "six_months") billingPeriod = "per_term";
   if (schoolName.length < 2 || adminName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, error: "Enter the school name, administrator name, and a valid email address." };
+  }
+  if (findTenantByAdminEmail_(email)) {
+    return { ok: false, error: "This email already owns a Clasten school account. Sign in to that school or use a different email address." };
   }
   if (!identity && password.length < 12) return { ok: false, error: "Choose a password with at least 12 characters." };
   if (!["basic", "standard", "enterprise"].includes(plan)) return { ok: false, error: "Choose a valid school plan." };
@@ -9728,12 +9754,16 @@ function signupRequest_(body) {
 function provisionSchoolSignup_(signup) {
   const properties = PropertiesService.getScriptProperties();
   const provisioningKey = `school-provisioning:${cacheKey_(signup.schoolCode)}`;
+  const ownerEmailReservationKey = `school-owner-provisioning:${cacheKey_(signup.email)}`;
   const provisioningToken = Utilities.getUuid();
-  let existingTenant, claimedProvisioning = false, slugReservation;
+  let existingTenant, claimedProvisioning = false, claimedOwnerEmailReservation = false, slugReservation;
   const provisioningLock = LockService.getScriptLock();
   provisioningLock.waitLock(5000);
   try {
     existingTenant = findTenant_(signup.schoolCode);
+    if (findTenantByAdminEmail_(signup.email, signup.schoolCode)) {
+      return { ok: false, error: "This email already owns another Clasten school account. Sign in to that school or use a different email address." };
+    }
     if (existingTenant) {
       if (String(existingTenant.adminEmail || "").toLowerCase() !== signup.email) {
         return { ok: false, error: "That school code is now in use. Contact support to complete setup." };
@@ -9757,11 +9787,35 @@ function provisionSchoolSignup_(signup) {
           return { ok: false, error: "School workspace setup is already in progress. Wait a few minutes, then submit the same verification code again." };
         }
       }
+      const ownerEmailReservation = properties.getProperty(ownerEmailReservationKey);
+      if (ownerEmailReservation) {
+        let reservation = {};
+        try {
+          reservation = JSON.parse(ownerEmailReservation) || {};
+        } catch (error) {
+          console.warn(`Invalid school owner email reservation: ${error.message}`);
+        }
+        if (Number(reservation.expiresAt) > Date.now()) {
+          return {
+            ok: false,
+            error: normalizeSchoolCode_(reservation.schoolCode) === normalizeSchoolCode_(signup.schoolCode)
+              ? "School workspace setup is already in progress. Wait a few minutes, then submit the same verification code again."
+              : "This email is already being used to create another school account. Wait a few minutes or use a different email address."
+          };
+        }
+        properties.deleteProperty(ownerEmailReservationKey);
+      }
       properties.setProperty(provisioningKey, JSON.stringify({
         token: provisioningToken,
         expiresAt: Date.now() + 10 * 60 * 1000
       }));
+      properties.setProperty(ownerEmailReservationKey, JSON.stringify({
+        token: provisioningToken,
+        schoolCode: signup.schoolCode,
+        expiresAt: Date.now() + 10 * 60 * 1000
+      }));
       claimedProvisioning = true;
+      claimedOwnerEmailReservation = true;
       slugReservation = claimSchoolSlug_(signup, properties);
       signup.schoolSlug = slugReservation.slug;
     }
@@ -9815,6 +9869,10 @@ function provisionSchoolSignup_(signup) {
   if (claimedProvisioning) {
     const reservation = JSON.parse(properties.getProperty(provisioningKey) || "{}");
     if (reservation.token === provisioningToken) properties.deleteProperty(provisioningKey);
+  }
+  if (claimedOwnerEmailReservation) {
+    const reservation = JSON.parse(properties.getProperty(ownerEmailReservationKey) || "{}");
+    if (reservation.token === provisioningToken) properties.deleteProperty(ownerEmailReservationKey);
   }
   if (slugReservation) properties.deleteProperty(slugReservation.key);
   const createdTenant = findTenant_(signup.schoolCode);

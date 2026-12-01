@@ -1380,7 +1380,7 @@
     <button class="primary" id="continueToWorkspace" type="button">Continue to school dashboard</button>
   </dialog>
   <div class="modal-backdrop campus-login-backdrop" id="campusLoginModal" aria-hidden="true"><section class="modal campus-login-dialog" role="dialog" aria-modal="true" aria-labelledby="campusLoginTitle" aria-describedby="campusLoginDescription" tabindex="-1"><header class="modal-head"><div><h2 id="campusLoginTitle">Confirm campus</h2><p id="campusLoginDescription">Confirm your campus access to continue.</p></div></header><form class="form" id="campusLoginForm"><div class="form-grid"><div class="field full"><label for="campusLoginSelect">Campus</label><select id="campusLoginSelect" required></select></div><div class="field full" id="campusLoginPinField"><label for="campusLoginPin">Campus PIN or password</label><input id="campusLoginPin" type="password" autocomplete="current-password" minlength="6" maxlength="64"><small id="campusLoginHint">Enter the PIN or password for this campus.</small></div></div><p class="auth-status" id="campusLoginStatus" role="status" aria-live="polite"></p><div class="form-foot"><button class="secondary" id="cancelCampusLogin" type="button">Back</button><button class="primary" type="submit">Sign in to campus</button></div></form></section></div>
-  <div class="app">
+  <div class="app" style="display:none">
     <div class="announcement-ticker" id="announcementTicker" role="region" aria-label="School announcements" hidden><div class="announcement-ticker-track" id="announcementTickerTrack"></div></div>
     <header class="topbar">
       <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Open menu">&#9776;</button>
