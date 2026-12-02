@@ -180,9 +180,8 @@ function doPost(e) {
         ? { ok: true, expiresAt: sessionContext.session.expiresAt }
         : { ok: false, error: "Your session has expired. Sign in again." });
     }
-    if (body.action === "requestSignupEmailVerification") return json_(requestSignupEmailVerification_(body));
-    if (body.action === "verifySignupEmail") return json_(verifySignupEmail_(body));
     if (body.action === "signupRequest") return json_(signupRequest_(body));
+    if (body.action === "verifySignup") return json_(verifySignup_(body));
     if (body.action === "activateCampusAdmin") return json_(activateCampusAdmin_(body));
     if (body.action === "requestPasswordReset") return json_(requestPasswordReset_(body));
     if (body.action === "resetPassword") return json_(resetPassword_(body));
@@ -211,7 +210,9 @@ function doPost(e) {
     if (body.action === "googleIdentity") return json_(googleIdentity_(body));
     if (body.action === "googleLogin") return json_(googleLogin_(body));
     if (body.action === "googleSignupStart") return json_(googleSignupStart_(body));
-    if (body.action === "googleSignupCreateVerified") return json_(googleSignupCreateVerified_(body));
+    if (body.action === "googleSignupEmailVerificationRequest") return json_(googleSignupEmailVerificationRequest_(body));
+    if (body.action === "verifyGoogleSignupEmail") return json_(verifyGoogleSignupEmail_(body));
+    if (body.action === "googleSignupCreateSchool") return json_(googleSignupCreateSchool_(body));
     if (body.action === "completeAdminCampusLogin") return json_(completeAdminCampusLogin_(body));
 
     if (body.action === "paystackReturn") {
@@ -3101,7 +3102,7 @@ function googleSignupStart_(body) {
   CacheService.getScriptCache().put(
     `google-signup:${challenge}`,
     JSON.stringify(identity),
-    600
+    900
   );
   return {
     ok: true,
@@ -9732,99 +9733,30 @@ function reserveSignupRequest_(email, conflictMessage) {
   return { ok: true, key: key };
 }
 
-function requestSignupEmailVerification_(body) {
-  const email = String(body.email || "").trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return { ok: false, error: "Enter a valid administrator email address." };
-  }
-  const cache = CacheService.getScriptCache();
-  const verificationKey = `signup-email-code:${cacheKey_(email)}`;
-  if (cache.get(verificationKey)) {
-    return { ok: true, email: email, message: "A code was already sent to this email. Enter that code to continue." };
-  }
-  const reservation = reserveSignupRequest_(email);
-  if (!reservation.ok) return reservation;
-  if (findTenantByAdminEmail_(email)) {
-    cache.remove(reservation.key);
-    return { ok: false, error: "This email already owns a Clasten school account. Sign in to that school or use a different email address." };
-  }
-  const code = String(Math.floor(100000 + Math.random() * 900000));
-  try {
-    cache.put(verificationKey, JSON.stringify({ email: email, code: code }), 900);
-    sendAccountCodeEmail_(
-      email,
-      "Verify your Clasten email address",
-      "Enter this code on Clasten to verify your email before continuing school registration.",
-      code
-    );
-  } catch (error) {
-    cache.remove(verificationKey);
-    cache.remove(reservation.key);
-    throw error;
-  }
-  return { ok: true, email: email, message: "We sent a six-digit verification code to your email address." };
-}
-
-function verifySignupEmail_(body) {
-  const email = String(body.email || "").trim().toLowerCase();
-  const cache = CacheService.getScriptCache();
-  const verificationKey = `signup-email-code:${cacheKey_(email)}`;
-  const pending = cache.get(verificationKey);
-  if (!pending) return { ok: false, error: "The verification code expired. Request a new code to continue." };
-  const verification = JSON.parse(pending);
-  const attemptsKey = `signup-email-attempts:${cacheKey_(email)}`;
-  const attempts = Number(cache.get(attemptsKey) || 0);
-  if (attempts >= 5) return { ok: false, error: "Too many incorrect verification attempts. Request a new code to continue." };
-  if (verification.email !== email || String(body.code || "").trim() !== verification.code) {
-    if (attempts + 1 >= 5) {
-      cache.remove(verificationKey);
-      cache.remove(attemptsKey);
-      cache.remove(`signup:${cacheKey_(email)}`);
-      return { ok: false, error: "Too many incorrect verification attempts. Request a new code to continue." };
-    }
-    cache.put(attemptsKey, String(attempts + 1), 900);
-    return { ok: false, error: "That verification code is incorrect." };
-  }
-  const verificationToken = Utilities.getUuid();
-  cache.put(
-    `signup-email-verified:${cacheKey_(verificationToken)}`,
-    JSON.stringify({ email: email }),
-    600
-  );
-  cache.remove(verificationKey);
-  cache.remove(attemptsKey);
-  cache.remove(`signup:${cacheKey_(email)}`);
-  return { ok: true, email: email, verificationToken: verificationToken };
-}
-
-function consumeVerifiedSignupEmail_(email, verificationToken) {
-  const normalizedEmail = String(email || "").trim().toLowerCase();
-  const token = String(verificationToken || "").trim();
-  if (!/^[0-9a-f-]{36}$/i.test(token)) return false;
-  const cache = CacheService.getScriptCache();
-  const key = `signup-email-verified:${cacheKey_(token)}`;
-  const lock = LockService.getScriptLock();
-  lock.waitLock(3000);
-  try {
-    const stored = cache.get(key);
-    if (!stored) return false;
-    const verification = JSON.parse(stored);
-    if (verification.email !== normalizedEmail) return false;
-    cache.remove(key);
-    return true;
-  } finally {
-    lock.releaseLock();
-  }
-}
-
 function signupRequest_(body) {
   const prepared = prepareSignupDetails_(body, null);
   if (!prepared.ok) return prepared;
   const signup = prepared.signup;
-  if (!consumeVerifiedSignupEmail_(signup.email, body.emailVerificationToken)) {
-    return { ok: false, error: "Verify this email address before creating a school account." };
+  const reservation = reserveSignupRequest_(signup.email);
+  if (!reservation.ok) return reservation;
+  const cache = CacheService.getScriptCache();
+  const key = reservation.key;
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  try {
+    signup.code = code;
+    cache.put(`verify:${key}`, JSON.stringify(signup), 900);
+    sendAccountCodeEmail_(
+      signup.email,
+      "Verify your Clasten school account",
+      "Use this code to verify your school account.",
+      code
+    );
+  } catch (error) {
+    cache.remove(`verify:${key}`);
+    cache.remove(key);
+    throw error;
   }
-  return provisionSchoolSignup_(signup);
+  return { ok: true, schoolCode: signup.schoolCode, message: "We sent a verification code to your email address." };
 }
 
 function provisionSchoolSignup_(signup) {
@@ -10041,6 +9973,31 @@ function schoolPortalUrl_(schoolSlug, publicUrl) {
   return `${safeBaseUrl}/${encodeURIComponent(String(schoolSlug || ""))}`;
 }
 
+function verifySignup_(body) {
+  const email = String(body.email || "").trim().toLowerCase();
+  const key = `signup:${cacheKey_(email)}`;
+  const cache = CacheService.getScriptCache();
+  const pending = cache.get(`verify:${key}`);
+  if (!pending) return { ok: false, error: "The verification code expired. Start signup again." };
+  const signup = JSON.parse(pending);
+  const attemptsKey = `verify-attempts:${key}`;
+  const attempts = Number(cache.get(attemptsKey) || 0);
+  if (attempts >= 5) return { ok: false, error: "Too many incorrect verification attempts. Start signup again." };
+  if (String(body.code || "").trim() !== signup.code) {
+    cache.put(attemptsKey, String(attempts + 1), 900);
+    return { ok: false, error: "That verification code is incorrect." };
+  }
+  const result = provisionSchoolSignup_(signup);
+  if (!result.ok) return result;
+  const response = signup.googleSignupChallenge
+    ? completeGoogleSignupSession_(signup, result, cache)
+    : result;
+  cache.remove(`verify:${key}`);
+  cache.remove(attemptsKey);
+  cache.remove(key);
+  return response;
+}
+
 function completeGoogleSignupSession_(signup, provisioned, cache) {
   const challenge = String(signup.googleSignupChallenge || "");
   const tenant = findTenant_(signup.schoolCode);
@@ -10063,10 +10020,13 @@ function completeGoogleSignupSession_(signup, provisioned, cache) {
   session.setupWarning = provisioned.setupWarning || SCHOOL_DATA_EDIT_NOTICE;
   cache.remove(`google-signup:${challenge}`);
   cache.remove(`google-signup-prepared:${challenge}`);
+  cache.remove(`google-signup-verified:${challenge}`);
+  cache.remove(`google-signup-email-code:${challenge}`);
+  cache.remove(`google-signup-email-attempts:${challenge}`);
   return session;
 }
 
-function googleSignupCreateVerified_(body) {
+function googleSignupEmailVerificationRequest_(body) {
   const challenge = String(body.challenge || "").trim();
   if (!/^[0-9a-f-]{36}$/i.test(challenge)) {
     return { ok: false, error: "Google signup verification expired. Start again with Google." };
@@ -10076,18 +10036,126 @@ function googleSignupCreateVerified_(body) {
   const identityJson = cache.get(challengeKey);
   if (!identityJson) return { ok: false, error: "Google signup verification expired. Start again with Google." };
   const identity = JSON.parse(identityJson);
-  if (String(identity.email || "").trim().toLowerCase() !== String(body.email || "").trim().toLowerCase()) {
-    return { ok: false, error: "Use the same email address you verified before starting school signup." };
+  const email = String(identity.email || "").trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: "Google did not provide a verified email address." };
+  }
+  const codeKey = `google-signup-email-code:${challenge}`;
+  const attemptsKey = `google-signup-email-attempts:${challenge}`;
+  const rateKey = `google-signup-email-rate:${cacheKey_(email)}`;
+  let code, token;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(3000);
+  try {
+    if (cache.get(codeKey)) {
+      return { ok: true, challenge: challenge, email: email, message: "A verification code has already been sent. Enter it to continue." };
+    }
+    const activeChallenge = cache.get(rateKey);
+    if (activeChallenge) {
+      const activeIdentityJson = cache.get(`google-signup:${activeChallenge}`);
+      const activeCode = cache.get(`google-signup-email-code:${activeChallenge}`);
+      if (activeIdentityJson && activeCode && String(JSON.parse(activeIdentityJson).email || "").trim().toLowerCase() === email) {
+        return { ok: true, challenge: activeChallenge, email: email, message: "A verification code has already been sent. Enter it to continue." };
+      }
+      return { ok: false, error: "A verification code was recently sent to this email. Please wait a few minutes before trying again." };
+    }
+    token = Utilities.getUuid();
+    code = String(Math.floor(100000 + Math.random() * 900000));
+    cache.put(codeKey, JSON.stringify({ code: code, token: token }), 900);
+    cache.put(rateKey, challenge, 180);
+  } finally {
+    lock.releaseLock();
+  }
+  try {
+    sendAccountCodeEmail_(
+      email,
+      "Verify your Clasten school account",
+      "Use this code to verify your email before entering your school information.",
+      code
+    );
+  } catch (error) {
+    const cleanupLock = LockService.getScriptLock();
+    cleanupLock.waitLock(3000);
+    try {
+      const currentCode = cache.get(codeKey);
+      if (currentCode && JSON.parse(currentCode).token === token) cache.remove(codeKey);
+      if (cache.get(rateKey) === challenge) cache.remove(rateKey);
+    } finally {
+      cleanupLock.releaseLock();
+    }
+    throw error;
+  }
+  return {
+    ok: true,
+    challenge: challenge,
+    email: email,
+    message: "We sent a verification code to your email address."
+  };
+}
+
+function verifyGoogleSignupEmail_(body) {
+  const challenge = String(body.challenge || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(challenge)) {
+    return { ok: false, error: "Google signup verification expired. Start again with Google." };
+  }
+  const cache = CacheService.getScriptCache();
+  const identityJson = cache.get(`google-signup:${challenge}`);
+  if (!identityJson) return { ok: false, error: "Google signup verification expired. Start again with Google." };
+  const identity = JSON.parse(identityJson);
+  const email = String(identity.email || "").trim().toLowerCase();
+  if (String(body.email || "").trim().toLowerCase() !== email) {
+    return { ok: false, error: "The email address does not match the Google account. Start again with Google." };
+  }
+
+  const codeKey = `google-signup-email-code:${challenge}`;
+  const attemptsKey = `google-signup-email-attempts:${challenge}`;
+  const verifiedKey = `google-signup-verified:${challenge}`;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(3000);
+  try {
+    const pending = cache.get(codeKey);
+    if (!pending) return { ok: false, error: "The verification code expired. Start again with Google." };
+    const attempts = Number(cache.get(attemptsKey) || 0);
+    if (attempts >= 5) return { ok: false, error: "Too many incorrect verification attempts. Start again with Google." };
+    const verification = JSON.parse(pending);
+    if (String(body.code || "").trim() !== verification.code) {
+      cache.put(attemptsKey, String(attempts + 1), 900);
+      return { ok: false, error: "That verification code is incorrect." };
+    }
+    cache.put(verifiedKey, email, 900);
+    cache.remove(codeKey);
+    cache.remove(attemptsKey);
+    return { ok: true, email: email, name: String(identity.name || ""), message: "Email verified. Complete your school information to continue." };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function googleSignupCreateSchool_(body) {
+  const challenge = String(body.challenge || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(challenge)) {
+    return { ok: false, error: "Google signup verification expired. Start again with Google." };
+  }
+  const cache = CacheService.getScriptCache();
+  const identityJson = cache.get(`google-signup:${challenge}`);
+  if (!identityJson) return { ok: false, error: "Google signup verification expired. Start again with Google." };
+  const identity = JSON.parse(identityJson);
+  const email = String(identity.email || "").trim().toLowerCase();
+  if (cache.get(`google-signup-verified:${challenge}`) !== email) {
+    return { ok: false, error: "Verify your email before entering school information." };
   }
   const prepared = prepareSignupDetails_(body, identity);
   if (!prepared.ok) return prepared;
   const signup = prepared.signup;
-  if (!consumeVerifiedSignupEmail_(signup.email, body.emailVerificationToken)) {
-    return { ok: false, error: "Verify this email address before creating a school account." };
+  const reservation = reserveSignupRequest_(signup.email, "A school signup for this email is already in progress. Please wait a few minutes before trying again.");
+  if (!reservation.ok) return reservation;
+  try {
+    const provisioned = provisionSchoolSignup_(signup);
+    if (!provisioned.ok) return provisioned;
+    return completeGoogleSignupSession_(signup, provisioned, cache);
+  } finally {
+    cache.remove(reservation.key);
   }
-  const provisioned = provisionSchoolSignup_(signup);
-  if (!provisioned.ok) return provisioned;
-  return completeGoogleSignupSession_(signup, provisioned, cache);
 }
 
 function requestPasswordReset_(body) {
