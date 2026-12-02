@@ -1180,6 +1180,9 @@
       #intelligence .intel-stats>.stat,#commandCentre .intel-stats>.stat,#autopilot .intel-stats>.stat,#commandCentre .table-card tbody tr{transition:none}
     }
   </style>
+  <style>
+    .timetable-tool-modal{width:min(980px,100%)}.timetable-tool-intro{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.55}.timetable-tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.timetable-choice-list{display:flex;flex-wrap:wrap;gap:8px}.timetable-choice{display:flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:12px}.timetable-choice input{width:16px;height:16px;min-height:0;margin:0}.timetable-preview-wrap{max-height:350px;overflow:auto;border:1px solid var(--line);border-radius:12px}.timetable-preview-table{min-width:720px}.timetable-preview-table th,.timetable-preview-table td{padding:9px 11px;font-size:11px}.timetable-preview-issue{color:#b42318;font-weight:700}.timetable-preview-ok{color:#087a55;font-weight:700}.timetable-availability-wrap{max-height:250px;overflow:auto;border:1px solid var(--line);border-radius:12px}.timetable-availability{min-width:700px}.timetable-availability th,.timetable-availability td{padding:8px;font-size:11px}.timetable-availability input[type=time]{min-width:112px;min-height:36px;padding:5px 7px}.timetable-availability-days{display:flex;gap:5px}.timetable-availability-days label{display:grid;justify-items:center;gap:3px;font-size:10px}.timetable-tool-status{min-height:20px;margin:12px 0;color:var(--muted);font-size:12px}.timetable-tool-status.error{color:#b42318}.timetable-tool-status.success{color:#087a55}.timetable-tools-note{margin:10px 0 0;color:var(--muted);font-size:11px;line-height:1.5}@media(max-width:700px){.timetable-tool-grid{grid-template-columns:1fr}.timetable-tool-modal .form{padding:18px}.timetable-tool-modal .modal-head{padding:18px}.timetable-tool-modal .form-foot{justify-content:stretch}.timetable-tool-modal .form-foot button{flex:1}}
+  </style>
 </head>
 <body>
   <div class="login-screen" id="loginScreen">
@@ -1492,7 +1495,7 @@
       <section class="view" id="parent"><div class="page-head"><div><div class="eyebrow">Community</div><h1>Parent records</h1><p>Maintain trusted communication details for every family.</p></div><div class="actions"><button class="secondary" type="button" data-refresh-school-records>Refresh parents</button><button class="primary" data-modal="parent">+ Add parent</button></div></div><div class="card table-card"><div class="table-tools"><div class="search"><span>Search</span><input data-search="parent" placeholder="Search parents by name or phone"></div></div><table><thead><tr><th>Parent / guardian</th><th>Relationship</th><th>Phone</th><th>Email</th><th>Actions</th></tr></thead><tbody id="parentRows"><tr><td class="empty-row" colspan="5">No parents added yet. Use Add parent to get started.</td></tr></tbody></table></div></section>
       <section class="view" id="applications"><div class="page-head"><div><div class="eyebrow">Admissions & enrollment</div><h1>Applications</h1><p>Track every application from submission through placement and parent account activation.</p></div><div class="actions"><button class="secondary" type="button" data-refresh-school-records>Refresh applications</button><button class="primary" id="copyApplicationsLink" type="button">Copy parent application link</button></div></div><div class="grid stats admissions-stats"><div class="card stat"><div class="stat-label">Applications received</div><div class="stat-value" id="admissionsTotal">0</div></div><div class="card stat"><div class="stat-label">Awaiting review</div><div class="stat-value" id="admissionsReview">0</div></div><div class="card stat"><div class="stat-label">Placement offered</div><div class="stat-value" id="admissionsOffered">0</div></div><div class="card stat"><div class="stat-label">Rejected</div><div class="stat-value" id="admissionsRejected">0</div></div><div class="card stat"><div class="stat-label">Awaiting parent response</div><div class="stat-value" id="admissionsAwaiting">0</div></div><div class="card stat"><div class="stat-label">Placements accepted</div><div class="stat-value" id="admissionsAccepted">0</div></div><div class="card stat"><div class="stat-label">Records created</div><div class="stat-value" id="admissionsEnrolled">0</div></div><div class="card stat"><div class="stat-label">Invitations sent</div><div class="stat-value" id="admissionsInvited">0</div></div><div class="card stat"><div class="stat-label">Active parent accounts</div><div class="stat-value" id="admissionsActive">0</div></div></div><div class="card table-card"><table><thead><tr><th>Reference</th><th>Student</th><th>Applying for</th><th>Parent / guardian</th><th>Status</th><th>Submitted</th><th>Actions</th></tr></thead><tbody id="applicationRows"><tr><td class="empty-row" colspan="7">No applications yet. Share the parent application link to get started.</td></tr></tbody></table></div></section>
       <section class="view" id="academic"><div class="page-head"><div><div class="eyebrow">Learning</div><h1>Academic center</h1><p>Set up classes, subjects, grading, and fee plans.</p></div><button class="primary" data-modal="academic">+ Add academic item</button></div><div class="grid two-col"><div class="card section-card"><div class="section-title"><h2>Classes & subjects</h2></div><div id="academicList" class="record-list"><div class="empty"><div><strong>No academic setup</strong>Add your first class to begin.</div></div></div></div><div class="card section-card"><div class="section-title"><h2>Attendance & fees</h2></div><div class="info-list"><div class="info-line"><span>Attendance records</span><strong id="academicAttendanceCount">0</strong></div><div class="info-line"><span>Outstanding fees</span><strong>NGN 0</strong></div><button class="secondary" data-modal="attendance">Record attendance</button><button class="secondary" data-modal="fee">Record fee payment</button></div></div></div></section>
-      <section class="view" id="timetable"><div class="page-head"><div><div class="eyebrow">Teaching & learning</div><h1>Timetable Management</h1><p>Plan class schedules, assign teachers automatically, and catch room, teacher, or class conflicts before saving.</p></div><button class="primary admin-only" data-modal="timetable">+ Add lesson</button></div><div class="card section-card"><div class="section-title"><div><h2>Weekly schedule</h2><p>Teachers see their own assigned lessons. Schedule changes are delivered to the teacher's school inbox.</p></div><label class="timetable-filter-label" for="timetableDayFilter">Day <select id="timetableDayFilter" class="filter"><option value="all">All days</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select></label></div><div class="table-card"><table><thead><tr><th>Day</th><th>Time</th><th>Class</th><th>Subject</th><th>Teacher</th><th>Room</th><th>Actions</th></tr></thead><tbody id="timetableRows"><tr><td class="empty-row" colspan="7">No lessons scheduled. Add a lesson to create your timetable.</td></tr></tbody></table></div></div></section>
+      <section class="view" id="timetable"><div class="page-head"><div><div class="eyebrow">Teaching & learning</div><h1>Timetable Management</h1><p>Plan class schedules, assign teachers automatically, and catch room, teacher, or class conflicts before saving.</p></div><div class="actions"><button class="primary admin-only" data-modal="timetable">+ Add lesson</button><button class="secondary admin-only" type="button" id="openTimetableImport">Import timetable</button><button class="secondary admin-only" type="button" id="openTimetableGenerator">Generate timetable</button></div></div><div class="card section-card"><div class="section-title"><div><h2>Weekly schedule</h2><p>Teachers see their own assigned lessons. Schedule changes are delivered to the teacher's school inbox.</p></div><label class="timetable-filter-label" for="timetableDayFilter">Day <select id="timetableDayFilter" class="filter"><option value="all">All days</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option></select></label></div><div class="table-card"><table><thead><tr><th>Day</th><th>Time</th><th>Class</th><th>Subject</th><th>Teacher</th><th>Room</th><th>Actions</th></tr></thead><tbody id="timetableRows"><tr><td class="empty-row" colspan="7">No lessons scheduled. Add a lesson to create your timetable.</td></tr></tbody></table></div></div></section>
       <section class="view admin-only" id="reportCards"><div class="page-head"><div><div class="eyebrow">Student achievement</div><h1>Report cards</h1><p>Save report cards first, then send them individually or in bulk to parents.</p></div><div class="actions"><label class="field"><span>Class</span><select id="reportCardClassFilter"><option value="all">All classes</option></select></label><label class="field"><span>Term</span><select id="reportCardTermFilter"><option value="all">All terms</option></select></label><label class="field"><span>Academic year</span><select id="reportCardYearFilter"><option value="all">All years</option></select></label><button class="secondary" type="button" id="sendReportCardsBulk">Send unsent reports</button><button class="primary" type="button" data-modal="reportCard">+ Create report card</button></div></div><p class="auth-status" id="reportCardBulkStatus" role="status" aria-live="polite"></p><div class="card table-card"><table><thead><tr><th>Student</th><th>Student ID</th><th>Class</th><th>Term</th><th>Academic year</th><th>Parent recipient</th><th>Actions</th></tr></thead><tbody id="reportCardRows"><tr><td class="empty-row" colspan="7">No report cards yet. Create one to enter a student's results.</td></tr></tbody></table></div></section>
       <section class="view" id="cbt">
         <div class="cbt-hero">
@@ -1639,6 +1642,8 @@
     <section id="privacy-regulator"><h3>20. Data protection authority</h3><p>If you believe your personal information has been handled unlawfully, you may contact the Nigeria Data Protection Commission (NDPC) through its official channels. Where the information is controlled by a school, raise the concern with the school first where appropriate.</p></section>
   </div></section></div>
   <div class="modal-backdrop" id="modalBackdrop"><div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><div><h2 id="modalTitle"></h2><p id="modalDescription"></p></div><button class="close" id="closeModal" aria-label="Close">&times;</button></div><form class="form" id="recordForm"><div class="form-grid" id="formFields"></div><p class="auth-status" id="announcementStatus" role="status" aria-live="polite" hidden></p><div class="form-foot"><button type="button" class="secondary" id="cancelModal">Cancel</button><button type="button" class="secondary" id="saveAnnouncementDraft" hidden>Save as draft</button><button class="primary" type="submit">Save record</button></div></form></div></div>
+  <div class="modal-backdrop" id="timetableImportModal" aria-hidden="true"><section class="modal timetable-tool-modal" role="dialog" aria-modal="true" aria-labelledby="timetableImportTitle"><header class="modal-head"><div><h2 id="timetableImportTitle">Import timetable</h2><p>Upload an Excel workbook, CSV, or text-based PDF.</p></div><button class="close" type="button" data-close-timetable-import aria-label="Close import">&times;</button></header><form class="form" id="timetableImportForm"><p class="timetable-tool-intro">Choose a file with columns for Day, Start time, End time, Class, and Subject. Teacher and Room are optional. The file is read in your browser and will not be uploaded to a file-conversion service.</p><div class="field"><label for="timetableImportFile">Timetable file</label><input id="timetableImportFile" type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" required><small>Maximum 10 MB. Scanned/image-only PDFs need OCR and cannot be read yet.</small></div><p class="timetable-tool-status" id="timetableImportStatus" role="status" aria-live="polite"></p><div id="timetableImportPreview" class="timetable-preview-wrap" hidden></div><div class="form-foot"><button class="secondary" type="button" data-close-timetable-import>Cancel</button><button class="secondary" type="submit" id="previewTimetableImport">Preview timetable</button><button class="primary" type="button" id="applyTimetableImport" disabled>Apply timetable</button></div></form></section></div>
+  <div class="modal-backdrop" id="timetableGenerateModal" aria-hidden="true"><section class="modal timetable-tool-modal" role="dialog" aria-modal="true" aria-labelledby="timetableGenerateTitle"><header class="modal-head"><div><h2 id="timetableGenerateTitle">Generate timetable</h2><p>Build a draft around your class, subject, teacher, and school-day rules.</p></div><button class="close" type="button" data-close-timetable-generator aria-label="Close generator">&times;</button></header><form class="form" id="timetableGenerateForm"><p class="timetable-tool-intro">Generated lessons are added to the current timetable. Existing lessons remain and are checked for conflicts.</p><div class="timetable-tool-grid"><div class="field full"><label>Classes to schedule</label><div class="timetable-choice-list" id="timetableGenerateClasses"></div></div><div class="field full"><label>Subjects to schedule</label><div class="timetable-choice-list" id="timetableGenerateSubjects"></div></div><div class="field full"><label>School days</label><div class="timetable-choice-list" id="timetableGenerateDays"><label class="timetable-choice"><input type="checkbox" value="Monday" checked>Monday</label><label class="timetable-choice"><input type="checkbox" value="Tuesday" checked>Tuesday</label><label class="timetable-choice"><input type="checkbox" value="Wednesday" checked>Wednesday</label><label class="timetable-choice"><input type="checkbox" value="Thursday" checked>Thursday</label><label class="timetable-choice"><input type="checkbox" value="Friday" checked>Friday</label></div></div><label class="field"><span>School day starts</span><input id="timetableGenerateStart" type="time" value="08:00" required></label><label class="field"><span>Period length (minutes)</span><input id="timetableGeneratePeriodLength" type="number" min="20" max="120" value="40" required></label><label class="field"><span>Periods per day</span><input id="timetableGeneratePeriods" type="number" min="1" max="12" value="8" required></label><label class="field"><span>Lessons per subject per week</span><input id="timetableGenerateFrequency" type="number" min="1" max="5" value="3" required></label><label class="field"><span>Break after period</span><input id="timetableGenerateBreakAfter" type="number" min="0" max="11" value="4"><small>Use 0 for no break.</small></label><label class="field"><span>Break length (minutes)</span><input id="timetableGenerateBreakLength" type="number" min="0" max="120" value="30"></label><label class="field"><span>Maximum lessons per teacher per day</span><input id="timetableGenerateTeacherLimit" type="number" min="1" max="12" value="6" required></label></div><div class="field full" style="margin-top:18px"><label>Teacher availability</label><small>Uncheck unavailable weekdays or set each teacher's daily available hours. Existing lessons are also treated as unavailable.</small><div class="timetable-availability-wrap" id="timetableTeacherAvailability"></div></div><p class="timetable-tool-status" id="timetableGenerateStatus" role="status" aria-live="polite"></p><div id="timetableGeneratePreview" class="timetable-preview-wrap" hidden></div><div class="form-foot"><button class="secondary" type="button" data-close-timetable-generator>Cancel</button><button class="secondary" type="button" id="previewGeneratedTimetable">Generate preview</button><button class="primary" type="button" id="applyGeneratedTimetable" disabled>Apply timetable</button></div></form></section></div>
   <div class="modal-backdrop" id="campusAdminInviteModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="campusAdminInviteTitle"><div class="modal-head"><div><h2 id="campusAdminInviteTitle">Invite campus administrator</h2><p>They will only be able to access the assigned campus.</p></div><button class="close" id="closeCampusAdminInvite" type="button" aria-label="Close">&times;</button></div><form class="form" id="campusAdminInviteForm"><div class="field"><label for="campusAdminInviteCampus">Campus</label><select id="campusAdminInviteCampus" required></select></div><div class="field"><label for="campusAdminInviteName">Administrator name</label><input id="campusAdminInviteName" maxlength="100" required></div><div class="field"><label for="campusAdminInviteEmail">Email address</label><input id="campusAdminInviteEmail" type="email" maxlength="200" autocomplete="email" required></div><p class="auth-status" id="campusAdminInviteStatus" role="status" aria-live="polite"></p><div class="form-foot"><button class="secondary" id="cancelCampusAdminInvite" type="button">Cancel</button><button class="primary" type="submit">Send invitation</button></div></form></div></div>
   <div class="modal-backdrop" id="appConfirmModal"><div class="modal app-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmMessage"><div class="modal-head"><div><h2 id="appConfirmTitle">Confirm action</h2></div></div><div class="form"><p class="app-confirm-message" id="appConfirmMessage"></p><div class="field full" id="appConfirmInputWrap" hidden><label id="appConfirmInputLabel" for="appConfirmInput"></label><textarea id="appConfirmInput" maxlength="1000"></textarea></div><div class="form-foot"><button type="button" class="secondary" id="appConfirmCancel">Cancel</button><button type="button" class="primary app-confirm-delete" id="appConfirmAction">Delete</button></div></div></div></div>
   <div class="modal-backdrop" id="applicationReviewModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="applicationReviewTitle"><div class="modal-head"><div><h2 id="applicationReviewTitle">Review application</h2><p id="applicationReviewSubtitle"></p></div><button class="close" id="closeApplicationReview" aria-label="Close application review">&times;</button></div><form class="form" id="applicationReviewForm"><div id="applicationDetails" class="application-detail-grid"></div><div class="form-grid" style="margin-top:18px"><div class="field"><label for="reviewPlacementClass">Offered class</label><input id="reviewPlacementClass" maxlength="150"></div><div class="field"><label for="reviewPlacementTerm">Offered term</label><select id="reviewPlacementTerm"><option value="">Select term</option><option>First term</option><option>Second term</option><option>Third term</option></select></div><div class="field"><label for="reviewStartDate">Proposed start date</label><input id="reviewStartDate" type="date"></div><div class="field"><label for="reviewDecision">Decision</label><select id="reviewDecision" required><option>Under Review</option><option>Placement Offered</option><option>Rejected</option></select></div><div class="field full"><label for="reviewNotes">Internal notes / comments</label><textarea id="reviewNotes" maxlength="5000"></textarea></div></div><h3>Activity history</h3><div id="applicationHistory" class="application-history"></div><p class="auth-status" id="applicationReviewStatus" role="status"></p><div class="form-foot"><button type="button" class="secondary" id="sendParentInvitation" hidden>Send dashboard invitation</button><button type="button" class="secondary" id="cancelApplicationReview">Close</button><button class="primary" type="submit">Save review and notify parent</button></div></form></div></div>
@@ -1786,7 +1791,7 @@
     document.addEventListener("submit",event=>{if(event.target.id!=="recordForm"||["parentPayment","campus"].includes(modalType))return;const button=event.target.querySelector('button[type="submit"]');if(!button)return;if(["saving","saved"].includes(button.dataset.saveState)){event.preventDefault();event.stopImmediatePropagation();return}button.dataset.saveLabel=button.textContent;button.dataset.saveState="saving";button.textContent=modalType==="announcement"?"Sending...":"Saving...";button.disabled=true;button.setAttribute("aria-busy","true");$("#closeModal").disabled=true;$("#cancelModal").disabled=true},true);
     const coalescedApiActions=new Set(["getRecords","messages","subscription","schoolPaystackSettings","getAuditLog","cbtListExams","cbtListAttempts","cbtListQuestionBank","cbtGetExamForAuthor","getIdCardRoster"]);
     const retryableApiActions=new Set(["messages","subscription","schoolPaystackSettings","getAuditLog","cbtListExams","cbtListAttempts","cbtListQuestionBank","cbtGetExamForAuthor","getIdCardRoster"]);
-    const schoolRecordMutationActions=new Set(["saveRecord","deleteRecord","saveAttendanceRegister","saveEmployeeLeave","reviewEmployeeLeave","reviewApplication","inviteParent","inviteEmployee","createFeeInvoices","recordFeePayment","reconcileFeePayment","startSchoolFeePayment","verifySchoolFeePayment","issueIdCards"]);
+    const schoolRecordMutationActions=new Set(["saveRecord","saveTimetableBatch","deleteRecord","saveAttendanceRegister","saveEmployeeLeave","reviewEmployeeLeave","reviewApplication","inviteParent","inviteEmployee","createFeeInvoices","recordFeePayment","reconcileFeePayment","startSchoolFeePayment","verifySchoolFeePayment","issueIdCards"]);
     const pendingReadRequests=new Map();
     async function fetchApiResult(action,payload,authToken="",isPublic=false,retryable=false){
       const attempts=retryable?2:1;
@@ -1830,7 +1835,7 @@
       if(!APP_SCRIPT_URL)throw new Error("School sign-in is not configured. Contact the administrator.");
       if(["saveRecord","inviteEmployee"].includes(action)&&payload.record){Object.keys(payload.record).forEach(field=>{const input=$("#formFields #"+field);if(input?.type==="tel")payload.record[`${field}Country`]=phoneCountryCode(input)})}
       if(action==="saveRecord"&&payload.record&&!["campus","parent","feePlan"].includes(payload.type)&&!payload.record.campusId)payload.record.campusId=activeCampusId||"campus-default";
-      if(["getRecords","createFeeInvoices","saveAttendanceRegister"].includes(action)&&!payload.campusId)payload.campusId=currentUser?.activeCampusId||activeCampusId||"campus-default";
+      if(["getRecords","createFeeInvoices","saveAttendanceRegister","saveTimetableBatch"].includes(action)&&!payload.campusId)payload.campusId=currentUser?.activeCampusId||activeCampusId||"campus-default";
       if(action==="inviteEmployee"&&!payload.campusId)payload.campusId=payload.record?.campusId||currentUser?.activeCampusId||activeCampusId||"campus-default";
       const authToken=sessionStorage.getItem("scholaroAuthToken")||"";
       const coalesce=coalescedApiActions.has(action);
@@ -3815,7 +3820,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
     const renderOperationalPeriodBase=renderOperationalData;renderOperationalData=function(){refreshPeriodOptions();withPeriodRecords(renderOperationalPeriodBase)};
     const renderDashboardTotalsPeriodBase=renderDashboardTotals;renderDashboardTotals=function(){withPeriodRecords(renderDashboardTotalsPeriodBase)};
     const renderDashboardTotalsTimetableBase=renderDashboardTotals;renderDashboardTotals=function(){renderDashboardTotalsTimetableBase();renderTeacherDashboardTimetable()};
-    function renderTeacherDashboardTimetable(){const panel=$("#teacherTimetablePanel"),body=$("#teacherTimetableRows"),isTeacher=currentUser?.role==="employee"&&/teacher/i.test(currentUser?.jobRole||"");if(!panel||!body)return;panel.hidden=!isTeacher;if(!isTeacher)return;const weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday"],email=String(currentUser.email||"").toLowerCase(),lessons=(data.timetable||[]).filter(item=>weekdays.includes(item.day)&&String(item.teacherEmail||"").toLowerCase()===email).sort((a,b)=>weekdays.indexOf(a.day)-weekdays.indexOf(b.day)||String(a.startTime||"").localeCompare(String(b.startTime||"")));body.innerHTML=lessons.length?lessons.map(item=>`<tr><td>${escapeHtml(item.day||"—")}</td><td>${escapeHtml(`${item.startTime||""}–${item.endTime||""}`)}</td><td>${escapeHtml(item.className||"—")}</td><td>${escapeHtml(item.subject||"—")}</td><td>${escapeHtml(item.room||"—")}</td></tr>`).join(""):'<tr><td class="empty-row" colspan="5">No lessons assigned yet. Your timetable will appear here when the school administrator assigns lessons.</td></tr>'}
+    function renderTeacherDashboardTimetable(){const panel=$("#teacherTimetablePanel"),body=$("#teacherTimetableRows"),isTeacher=currentUser?.role==="employee"&&/teacher/i.test(currentUser?.jobRole||"");if(!panel||!body)return;panel.hidden=!isTeacher;if(!isTeacher)return;const weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday"],email=String(currentUser.email||"").toLowerCase(),lessons=(data.timetable||[]).filter(item=>weekdays.includes(item.day)&&String(item.teacherEmail||"").toLowerCase()===email).sort((a,b)=>weekdays.indexOf(a.day)-weekdays.indexOf(b.day)||normalizeTimetableTime(a.startTime).localeCompare(normalizeTimetableTime(b.startTime)));body.innerHTML=lessons.length?lessons.map(item=>`<tr><td>${escapeHtml(item.day||"—")}</td><td>${escapeHtml(formatTimetableRange(item))}</td><td>${escapeHtml(item.className||"—")}</td><td>${escapeHtml(item.subject||"—")}</td><td>${escapeHtml(item.room||"—")}</td></tr>`).join(""):'<tr><td class="empty-row" colspan="5">No lessons assigned yet. Your timetable will appear here when the school administrator assigns lessons.</td></tr>'}
     const renderEmployeeDashboardPeriodBase=renderEmployeeDashboard;renderEmployeeDashboard=function(){withPeriodRecords(renderEmployeeDashboardPeriodBase)};
     const renderParentAttendancePeriodBase=renderParentAttendanceDashboard;renderParentAttendanceDashboard=function(){withPeriodRecords(renderParentAttendancePeriodBase)};
     renderParentPayments=function(){if(currentUser?.role!=="parent")return;const panels=$("#dashboard .dashboard-grid"),stats=$("#dashboard .stats");[...panels.querySelectorAll(".section-card")].filter(card=>["My fee payments","My child report cards"].includes(card.querySelector("h2")?.textContent)).forEach(card=>card.remove());[...stats.children].filter(card=>card.querySelector(".stat-label")?.textContent==="Fees paid").forEach(card=>card.remove());if(schoolHasFeature("fees"))withPeriodRecords(renderParentPaymentsBase)};
@@ -3825,10 +3830,375 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
     const fieldHtmlTimetableBase=fieldHtml;
     fieldHtml=function(field){const[id,label,type,required]=field,isTeacher=currentUser?.role==="employee"&&/teacher/i.test(currentUser.jobRole||"");if(modalType==="timetable"&&isTeacher){const employee=employeeRecordForCurrentUser();if(id==="className")return`<div class="field"><label for="${id}">Assigned class *</label><input id="${id}" type="text" value="${escapeHtml(employee?.className||"")}" readonly required></div>`;if(id==="subject"){const subjects=String(employee?.subjects||"").split(/[,;\n]/).map(value=>value.trim()).filter(Boolean);return`<div class="field"><label for="${id}">Assigned subject *</label><select id="${id}" required><option value="">Select an assigned subject</option>${subjects.map(subject=>`<option value="${escapeHtml(subject)}">${escapeHtml(subject)}</option>`).join("")}</select></div>`}if(id==="teacherEmail")return'<input id="teacherEmail" type="hidden">'}return fieldHtmlTimetableBase(field)};
     function setupTimetableForm(record){const day=$("#formFields #day"),teacher=$("#formFields #teacherEmail"),isTeacher=currentUser?.role==="employee"&&/teacher/i.test(currentUser.jobRole||"");if(day){day.innerHTML='<option value="">Select a day</option>'+["Monday","Tuesday","Wednesday","Thursday","Friday"].map(value=>`<option>${value}</option>`).join("");day.value=record?.day||""}if(isTeacher){const employee=employeeRecordForCurrentUser(),assignedClass=String(employee?.className||"").trim(),subjects=String(employee?.subjects||"").split(/[,;\n]/).map(value=>value.trim()).filter(Boolean),classField=$("#formFields #className"),subjectField=$("#formFields #subject"),email=String(currentUser.email||"").trim().toLowerCase();if(classField)classField.value=assignedClass;if(subjectField){subjectField.disabled=!subjects.length;subjectField.value=subjects.includes(String(record?.subject||""))?String(record.subject):""}if(teacher)teacher.value=email;$("#modalDescription").textContent=assignedClass&&subjects.length?"Add a lesson for your assigned class and subjects. Your account will be assigned automatically.":"Ask your administrator to assign your class and subjects before entering timetable lessons.";$("#recordForm button[type=submit]").disabled=!assignedClass||!subjects.length;return}if(teacher){const teachers=(data.employee||[]).filter(employee=>/teacher/i.test(String(employee.role||employee.jobRole||""))&&employee.email);teacher.innerHTML='<option value="">Automatic assignment</option>'+teachers.map(employee=>`<option value="${escapeHtml(String(employee.email).toLowerCase())}">${escapeHtml(employee.name||employee.email)}${employee.className?` · ${escapeHtml(employee.className)}`:""}</option>`).join("");teacher.value=record?.teacherEmail||""}}
-    const openModalTimetableBase=openModal;openModal=function(type,record=null){openModalTimetableBase(type,record);if(type==="timetable")setupTimetableForm(record)};
+    const openModalTimetableBase=openModal;openModal=function(type,record=null){openModalTimetableBase(type,record);if(type==="timetable"){setupTimetableForm(record);["startTime","endTime"].forEach(id=>{const input=$("#formFields #"+id);if(input)input.value=normalizeTimetableTime(record?.[id])})}};
     const openModalEmployeeBase=openModal;openModal=function(type,record=null){openModalEmployeeBase(type,record);if(type==="employee"&&record)$("#modalDescription").textContent="Update employee details. If you change their email before activation, send a new invitation to the updated address."};
-    function renderTimetable(){const body=$("#timetableRows");if(!body)return;const admin=currentUser?.role==="admin",teacher=currentUser?.role==="employee"&&/teacher/i.test(currentUser?.jobRole||""),email=String(currentUser?.email||"").toLowerCase(),addButton=$("#timetable [data-modal='timetable']"),description=$("#timetable .page-head p"),day=$("#timetableDayFilter")?.value||"all",weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday"];if(description)description.textContent=teacher?"Create lessons for your assigned class and subjects. Conflicting class, teacher, and room bookings are blocked.":"Plan class schedules, assign teachers automatically, and catch room, teacher, or class conflicts before saving.";if(addButton&&teacher){addButton.classList.remove("admin-only");addButton.style.display="";addButton.textContent="Add lesson to my timetable"}let lessons=(data.timetable||[]).filter(record=>weekdays.includes(record.day));if(teacher)lessons=lessons.filter(item=>String(item.teacherEmail||"").toLowerCase()===email);if(day!=="all")lessons=lessons.filter(item=>item.day===day);lessons=[...lessons].sort((a,b)=>weekdays.indexOf(a.day)-weekdays.indexOf(b.day)||String(a.startTime).localeCompare(String(b.startTime)));body.innerHTML=lessons.length?lessons.map(record=>{const index=(data.timetable||[]).findIndex(item=>String(item.id)===String(record.id)),canEdit=admin||teacher&&String(record.createdByEmail||"").toLowerCase()===email;return`<tr><td>${escapeHtml(record.day||"—")}</td><td>${escapeHtml(`${record.startTime||""}–${record.endTime||""}`)}</td><td>${escapeHtml(record.className||"—")}</td><td>${escapeHtml(record.subject||"—")}</td><td>${escapeHtml(record.teacherName||record.teacherEmail||"—")}</td><td>${escapeHtml(record.room||"—")}</td><td>${admin?`<button class="secondary" data-record-action="edit" data-record-type="timetable" data-record-index="${index}">Edit</button> <button class="secondary" data-record-action="delete" data-record-type="timetable" data-record-index="${index}">Delete</button>`:canEdit?`<button class="secondary" data-record-action="edit" data-record-type="timetable" data-record-index="${index}">Edit</button>`:"—"}</td></tr>`}).join(""):'<tr><td class="empty-row" colspan="7">No lessons scheduled for this view. Add a lesson to create your timetable.</td></tr>';bindStableRecordActionIds()}
+    function normalizeTimetableTime(value){
+      if(value instanceof Date&&!Number.isNaN(value.getTime()))return`${String(value.getUTCHours()).padStart(2,"0")}:${String(value.getUTCMinutes()).padStart(2,"0")}`;
+      const text=String(value??"").trim();
+      const iso=text.match(/(?:T|\s)(\d{1,2}):(\d{2})(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/i);
+      const match=iso||text.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
+      if(match){
+        let hours=Number(match[1]),minutes=Number(match[2]);
+        const meridiem=(match[3]||"").toUpperCase();
+        if(minutes>59||hours>23||meridiem&&hours>12||meridiem&&hours<1)return"";
+        if(meridiem)hours=hours%12+(meridiem==="PM"?12:0);
+        return`${String(hours).padStart(2,"0")}:${String(minutes).padStart(2,"0")}`;
+      }
+      const numeric=Number(text);
+      if(text&&Number.isFinite(numeric)&&numeric>=0&&numeric<1){
+        const minutes=Math.round(numeric*1440)%1440;
+        return`${String(Math.floor(minutes/60)).padStart(2,"0")}:${String(minutes%60).padStart(2,"0")}`;
+      }
+      return"";
+    }
+    function formatTimetableTime(value){
+      const normalized=normalizeTimetableTime(value);
+      if(!normalized)return"—";
+      const[hourText,minute]=normalized.split(":"),hour=Number(hourText);
+      return`${hour%12||12}:${minute} ${hour<12?"AM":"PM"}`;
+    }
+    function formatTimetableRange(record){return`${formatTimetableTime(record.startTime)} – ${formatTimetableTime(record.endTime)}`}
+    function renderTimetable(){
+      const body=$("#timetableRows");
+      if(!body)return;
+      const admin=currentUser?.role==="admin",teacher=currentUser?.role==="employee"&&/teacher/i.test(currentUser?.jobRole||""),email=String(currentUser?.email||"").toLowerCase(),addButton=$("#timetable [data-modal='timetable']"),description=$("#timetable .page-head p"),day=$("#timetableDayFilter")?.value||"all",weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday"];
+      if(description)description.textContent=teacher?"Create lessons for your assigned class and subjects. Conflicting class, teacher, and room bookings are blocked.":"Plan class schedules, import existing timetables, or generate one automatically with conflict checks.";
+      if(addButton&&teacher){addButton.classList.remove("admin-only");addButton.style.display="";addButton.textContent="Add lesson to my timetable"}
+      let lessons=(data.timetable||[]).filter(record=>weekdays.includes(record.day));
+      if(teacher)lessons=lessons.filter(item=>String(item.teacherEmail||"").toLowerCase()===email);
+      if(day!=="all")lessons=lessons.filter(item=>item.day===day);
+      lessons=[...lessons].sort((a,b)=>weekdays.indexOf(a.day)-weekdays.indexOf(b.day)||normalizeTimetableTime(a.startTime).localeCompare(normalizeTimetableTime(b.startTime)));
+      body.innerHTML=lessons.length?lessons.map(record=>{
+        const index=(data.timetable||[]).findIndex(item=>String(item.id)===String(record.id)),canEdit=admin||teacher&&String(record.createdByEmail||"").toLowerCase()===email;
+        return`<tr><td>${escapeHtml(record.day||"—")}</td><td>${escapeHtml(formatTimetableRange(record))}</td><td>${escapeHtml(record.className||"—")}</td><td>${escapeHtml(record.subject||"—")}</td><td>${escapeHtml(record.teacherName||record.teacherEmail||"—")}</td><td>${escapeHtml(record.room||"—")}</td><td>${admin?`<button class="secondary" data-record-action="edit" data-record-type="timetable" data-record-index="${index}">Edit</button> <button class="secondary" data-record-action="delete" data-record-type="timetable" data-record-index="${index}">Delete</button>`:canEdit?`<button class="secondary" data-record-action="edit" data-record-type="timetable" data-record-index="${index}">Edit</button>`:"—"}</td></tr>`
+      }).join(""):'<tr><td class="empty-row" colspan="7">No lessons scheduled for this view. Add a lesson to create your timetable.</td></tr>';
+      bindStableRecordActionIds();
+    }
     $("#timetableDayFilter").addEventListener("change",renderTimetable);
+    const timetableWeekdays=["Monday","Tuesday","Wednesday","Thursday","Friday"];
+    let timetableXlsxLoad=null,timetablePdfLoad=null,pendingTimetableImport=[],pendingTimetableGenerated=[];
+    function setTimetableToolStatus(id,message,type=""){const status=$("#"+id);status.textContent=message;status.classList.toggle("error",type==="error");status.classList.toggle("success",type==="success")}
+    function openTimetableTool(id){if(currentUser?.role!=="admin"){toast("Only a school administrator can import or generate a timetable.");return}const modal=$("#"+id);modal.classList.add("open");modal.setAttribute("aria-hidden","false");document.body.style.overflow="hidden"}
+    function closeTimetableTool(id){const modal=$("#"+id);modal.classList.remove("open");modal.setAttribute("aria-hidden","true");document.body.style.overflow=""}
+    function loadTimetableLibrary(globalName,source,loading){
+      if(window[globalName])return Promise.resolve(window[globalName]);
+      if(loading.value)return loading.value;
+      loading.value=new Promise((resolve,reject)=>{
+        const script=document.createElement("script");script.src=source;script.async=true;
+        script.onload=()=>window[globalName]?resolve(window[globalName]):reject(new Error("The timetable file reader did not initialize."));
+        script.onerror=()=>reject(new Error("Could not load the timetable file reader. Check your internet connection and try again."));
+        document.head.appendChild(script);
+      }).finally(()=>{loading.value=null});
+      return loading.value;
+    }
+    function parseTimetableCsv(text){
+      const firstLine=String(text||"").split(/\r?\n/,1)[0]||"",counts={",":0,";":0,"\t":0};let quoted=false;
+      for(let index=0;index<firstLine.length;index++){const char=firstLine[index];if(char==='"'){if(quoted&&firstLine[index+1]==='"')index++;else quoted=!quoted}else if(!quoted&&Object.prototype.hasOwnProperty.call(counts,char))counts[char]++}
+      const delimiter=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];if(!counts[delimiter])throw new Error("The CSV file has no column separators.");
+      const rows=[];let row=[],cell="",insideQuotes=false,sourceRow=1,rowStart=1;
+      const addRow=()=>{row.push(cell.trim());if(row.some(value=>value!=="")){row._sourceRow=rowStart;rows.push(row)}row=[];cell=""};
+      for(let index=0;index<text.length;index++){
+        const char=text[index];
+        if(char==='"'){if(insideQuotes&&text[index+1]==='"'){cell+='"';index++}else insideQuotes=!insideQuotes;continue}
+        if(!insideQuotes&&char===delimiter){row.push(cell.trim());cell="";continue}
+        if(char==="\n"||char==="\r"){
+          if(char==="\r"&&text[index+1]==="\n"){if(insideQuotes)cell+="\r\n";index++}
+          else if(insideQuotes)cell+=char;
+          if(insideQuotes){sourceRow++;continue}
+          addRow();sourceRow++;rowStart=sourceRow;continue;
+        }
+        cell+=char;
+      }
+      if(insideQuotes)throw new Error("The CSV has an unfinished quoted field.");
+      addRow();return rows;
+    }
+    async function readTimetableFileRows(file){
+      const extension=String(file.name||"").split(".").pop().toLowerCase();
+      if(extension==="csv")return parseTimetableCsv(await readTimetableText(file));
+      if(["xlsx","xls"].includes(extension)){
+        const XLSX=await loadTimetableLibrary("XLSX","https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",{get value(){return timetableXlsxLoad},set value(value){timetableXlsxLoad=value}});
+        const workbook=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
+        const firstSheet=workbook.Sheets[workbook.SheetNames[0]];
+        if(!firstSheet)throw new Error("The Excel workbook does not contain a readable sheet.");
+        return XLSX.utils.sheet_to_json(firstSheet,{header:1,raw:false,defval:"",blankrows:true});
+      }
+      if(extension==="pdf"){
+        const pdfjs=await loadTimetableLibrary("pdfjsLib","https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",{get value(){return timetablePdfLoad},set value(value){timetablePdfLoad=value}});
+        pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        const documentPdf=await pdfjs.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+        if(documentPdf.numPages>80)throw new Error("The PDF has more than 80 pages. Split it into smaller timetable files.");
+        const rows=[];
+        for(let pageNumber=1;pageNumber<=documentPdf.numPages;pageNumber++){
+          const page=await documentPdf.getPage(pageNumber),content=await page.getTextContent(),lines=[];
+          content.items.filter(item=>item.str&&item.str.trim()).forEach(item=>{
+            const y=Number(item.transform&&item.transform[5]||0),x=Number(item.transform&&item.transform[4]||0);
+            let line=lines.find(candidate=>Math.abs(candidate.y-y)<3);
+            if(!line){line={y:y,items:[]};lines.push(line)}
+            line.items.push({x:x,width:Number(item.width||0),text:String(item.str).trim()});
+          });
+          lines.sort((a,b)=>b.y-a.y).forEach(line=>{
+            line.items.sort((a,b)=>a.x-b.x);const cells=[];let cell="",right=null;
+            line.items.forEach(item=>{if(right!==null&&item.x-right>18){if(cell)cells.push(cell.trim());cell=""}cell+=`${cell?" ":""}${item.text}`;right=item.x+item.width});
+            if(cell)cells.push(cell.trim());if(cells.length)rows.push(cells);
+          });
+        }
+        if(!rows.length)throw new Error("No selectable text was found in this PDF. Scanned PDFs need OCR; use Excel or CSV instead.");
+        return rows;
+      }
+      throw new Error("Choose an Excel (.xlsx/.xls), CSV, or PDF file.");
+    }
+    function timetableHeaderMap(rows){
+      const aliases={
+        day:["day","weekday","dayofweek"],start:["start","starttime","from","begins"],end:["end","endtime","to","finishes"],time:["time","timeslot","lesson time"],
+        className:["class","classname","form","grade","classroom"],subject:["subject","course","lesson","topic"],teacher:["teacher","teachername","teacheremail","instructor"],room:["room","location","venue"]
+      };
+      const normalize=value=>String(value||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+      for(let rowIndex=0;rowIndex<Math.min(rows.length,20);rowIndex++){
+        const cells=Array.isArray(rows[rowIndex])?rows[rowIndex]:[];
+        const map={};
+        Object.entries(aliases).forEach(([key,values])=>{const index=cells.findIndex(cell=>values.some(alias=>normalize(cell)===normalize(alias)));if(index>=0)map[key]=index});
+        if(map.day!==undefined&&map.className!==undefined&&map.subject!==undefined&&(map.start!==undefined&&map.end!==undefined||map.time!==undefined)){
+          if(map.start===undefined)map.start=map.time;
+          return{index:rowIndex,map:map};
+        }
+      }
+      return null;
+    }
+    function normalizeTimetableDay(value){
+      const text=String(value||"").trim().toLowerCase();
+      return timetableWeekdays.find(day=>day.toLowerCase()===text||day.toLowerCase().slice(0,3)===text)||"";
+    }
+    function timetableTimeRange(value){
+      const text=String(value||"").trim(),match=text.match(/^(.+?)\s*(?:-|–|—|\bto\b)\s*(.+)$/i);
+      return match?{start:normalizeTimetableTime(match[1]),end:normalizeTimetableTime(match[2])}:{start:"",end:""};
+    }
+    function timetableTeachers(){return(data.employee||[]).filter(employee=>/teacher/i.test(String(employee.role||employee.jobRole||""))&&String(employee.email||"").trim())}
+    function teacherSubjects(teacher){return(Array.isArray(teacher.subjects)?teacher.subjects:String(teacher.subjects||"").split(/[,;\n]/)).map(value=>String(value||"").trim().toLowerCase()).filter(Boolean)}
+    function teacherSupportsTimetable(teacher,className,subject){
+      const assignedClass=String(teacher.className||"").trim().toLowerCase(),subjects=teacherSubjects(teacher),subjectKey=String(subject||"").trim().toLowerCase();
+      return(!assignedClass||assignedClass===String(className||"").trim().toLowerCase())&&(!subjects.length||subjects.includes(subjectKey));
+    }
+    function findTimetableTeacher(value){
+      const key=String(value||"").trim().toLowerCase();
+      if(!key)return null;
+      return timetableTeachers().find(employee=>String(employee.email||"").trim().toLowerCase()===key||String(employee.name||"").trim().toLowerCase()===key)||null;
+    }
+    function timetableCampus(record){return String(record.campusId||activeCampusId||currentUser?.activeCampusId||"campus-default")}
+    function timetableConflict(record,lessons){
+      const start=normalizeTimetableTime(record.startTime),end=normalizeTimetableTime(record.endTime),teacherEmail=String(record.teacherEmail||"").trim().toLowerCase(),room=String(record.room||"").trim().toLowerCase();
+      return(lessons||[]).find(other=>{
+        if(String(other.day||"")!==String(record.day||"")||timetableCampus(other)!==timetableCampus(record))return false;
+        const otherStart=normalizeTimetableTime(other.startTime),otherEnd=normalizeTimetableTime(other.endTime);
+        if(!otherStart||!otherEnd||!(start<otherEnd&&end>otherStart))return false;
+        if(String(other.className||"").trim().toLowerCase()===String(record.className||"").trim().toLowerCase())return`Class ${record.className} already has a lesson at ${formatTimetableRange(other)}.`;
+        if(teacherEmail&&String(other.teacherEmail||"").trim().toLowerCase()===teacherEmail)return`Teacher ${record.teacherName||teacherEmail} already has a lesson at ${formatTimetableRange(other)}.`;
+        if(room&&String(other.room||"").trim().toLowerCase()===room)return`Room ${record.room} already has a lesson at ${formatTimetableRange(other)}.`;
+        return false;
+      })||"";
+    }
+    function chooseTimetableTeacher(record,lessons,availability){
+      const teachers=timetableTeachers().filter(teacher=>teacherSupportsTimetable(teacher,record.className,record.subject)&&(!availability||availability.has(String(teacher.email||"").toLowerCase())));
+      return teachers.filter(teacher=>{
+        const email=String(teacher.email||"").trim().toLowerCase();
+        if(availability){const rule=availability.get(email);if(!rule||!rule.days.has(record.day)||record.startTime<rule.from||record.endTime>rule.to)return false}
+        return!timetableConflict({...record,teacherEmail:email,teacherName:teacher.name},lessons);
+      }).sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email)))[0]||null;
+    }
+    function validateTimetableRecords(records){
+      const accepted=[],preview=[],issues=[];let scheduled=[...(data.timetable||[])];
+      records.forEach((source,index)=>{
+        const rowNumber=Number(source._importRow)||index+1,record={...source,day:normalizeTimetableDay(source.day),startTime:normalizeTimetableTime(source.startTime),endTime:normalizeTimetableTime(source.endTime),campusId:source.campusId||activeCampusId||currentUser?.activeCampusId||"campus-default"};
+        let issue="";
+        if(!record.day||!record.className||!record.subject||!record.startTime||!record.endTime||record.startTime>=record.endTime)issue="Enter a valid day, class, subject, and start/end times.";
+        let teacher=null;
+        if(!issue&&record.teacherEmail){teacher=findTimetableTeacher(record.teacherEmail)||findTimetableTeacher(record.teacherName);if(!teacher)issue=`Teacher "${record.teacherName||record.teacherEmail}" was not found.`;else if(!teacherSupportsTimetable(teacher,record.className,record.subject))issue=`${teacher.name||teacher.email} is not assigned to ${record.className} or ${record.subject}.`}
+        if(!issue&&!teacher){teacher=chooseTimetableTeacher(record,scheduled);if(!teacher)issue=`No available teacher matches ${record.subject} for ${record.className}.`}
+        if(!issue){record.teacherEmail=String(teacher.email||"").trim().toLowerCase();record.teacherName=String(teacher.name||teacher.email||"");issue=timetableConflict(record,scheduled)}
+        if(!issue){record.id=record.id||`timetable-${Date.now()}-${index}-${Math.random().toString(36).slice(2,7)}`;accepted.push(record);scheduled.push(record)}
+        preview.push({row:rowNumber,record:record,issue:issue});
+        if(issue)issues.push(`Row ${rowNumber}: ${issue}`);
+      });
+      return{records:accepted,preview:preview,issues:issues};
+    }
+    function renderTimetablePreview(container,rows){
+      if(!rows.length){container.hidden=true;container.replaceChildren();return}
+      container.hidden=false;
+      container.innerHTML=`<table class="timetable-preview-table"><thead><tr><th>Row</th><th>Day</th><th>Time</th><th>Class</th><th>Subject</th><th>Teacher</th><th>Room</th><th>Validation</th></tr></thead><tbody>${rows.map(item=>`<tr><td>${Number(item.row)||"—"}</td><td>${escapeHtml(item.record.day||"—")}</td><td>${escapeHtml(formatTimetableRange(item.record))}</td><td>${escapeHtml(item.record.className||"—")}</td><td>${escapeHtml(item.record.subject||"—")}</td><td>${escapeHtml(item.record.teacherName||item.record.teacherEmail||"—")}</td><td>${escapeHtml(item.record.room||"—")}</td><td class="${item.issue?"timetable-preview-issue":"timetable-preview-ok"}">${escapeHtml(item.issue||"Ready")}</td></tr>`).join("")}</tbody></table>`;
+    }
+    function parseTimetableRows(rows){
+      const header=timetableHeaderMap(rows);
+      if(!header)throw new Error("Could not identify the required columns. Include Day, Start time, End time, Class, and Subject headers.");
+      const parsed=[],rowErrors=[];
+      rows.slice(header.index+1).forEach((cells,index)=>{
+        if(!Array.isArray(cells)||!cells.some(value=>String(value||"").trim()))return;
+        const sourceRow=Number(cells._sourceRow)||index+header.index+2;
+        const map=header.map,get=key=>map[key]===undefined?"":String(cells[map[key]]??"").trim();
+        let start=get("start"),end=get("end");
+        if(map.end===undefined){const range=timetableTimeRange(get("time")||start);start=range.start;end=range.end}
+        const teacherValue=get("teacher"),teacher=findTimetableTeacher(teacherValue);
+        const record={day:normalizeTimetableDay(get("day")),startTime:normalizeTimetableTime(start),endTime:normalizeTimetableTime(end),className:get("className"),subject:get("subject"),room:get("room"),campusId:activeCampusId||currentUser?.activeCampusId||"campus-default",id:`timetable-import-${Date.now()}-${index}-${Math.random().toString(36).slice(2,7)}`,_importRow:sourceRow};
+        if(teacherValue&&teacher){record.teacherEmail=String(teacher.email||"").trim().toLowerCase();record.teacherName=String(teacher.name||teacher.email||"")}
+        else if(teacherValue){rowErrors.push({record:record,issue:`Teacher "${teacherValue}" was not found.`,row:sourceRow});return}
+        if(!record.day||!record.startTime||!record.endTime||!record.className||!record.subject){rowErrors.push({record:record,issue:"This row needs Day, Start time, End time, Class, and Subject values.",row:sourceRow});return}
+        parsed.push(record);
+      });
+      if(!parsed.length&&!rowErrors.length)throw new Error("No timetable lessons were found below the header row.");
+      if(parsed.length+rowErrors.length>100)throw new Error("Import up to 100 lessons at a time. Split larger timetables into smaller files.");
+      const validation=validateTimetableRecords(parsed),validById=new Set(validation.records.map(record=>record.id));
+      const previews=validation.preview;
+      rowErrors.forEach(item=>previews.push(item));
+      const accepted=validation.records;
+      if(rowErrors.length||validation.issues.length)accepted.length=0;
+      return{records:accepted,preview:previews,issues:[...rowErrors.map(item=>`Row ${item.row}: ${item.issue}`),...validation.issues],validCount:validById.size};
+    }
+    async function readTimetableText(file){if(typeof file.text==="function")return file.text();return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Could not read the selected timetable file."));reader.onload=()=>resolve(String(reader.result||""));reader.readAsText(file)})}
+    $("#openTimetableImport").addEventListener("click",()=>openTimetableTool("timetableImportModal"));
+    $$("[data-close-timetable-import]").forEach(button=>button.addEventListener("click",()=>closeTimetableTool("timetableImportModal")));
+    $("#timetableImportModal").addEventListener("click",event=>{if(event.target.id==="timetableImportModal")closeTimetableTool("timetableImportModal")});
+    $("#timetableImportFile").addEventListener("change",()=>{pendingTimetableImport=[];$("#timetableImportPreview").hidden=true;$("#applyTimetableImport").disabled=true;setTimetableToolStatus("timetableImportStatus","")});
+    $("#timetableImportForm").addEventListener("submit",async event=>{
+      event.preventDefault();const file=$("#timetableImportFile").files[0],button=$("#previewTimetableImport"),applyButton=$("#applyTimetableImport");
+      pendingTimetableImport=[];button.disabled=true;applyButton.disabled=true;$("#timetableImportPreview").hidden=true;setTimetableToolStatus("timetableImportStatus","Reading the timetable in this browser...");
+      try{
+        if(!file)throw new Error("Choose an Excel, CSV, or PDF timetable file.");
+        if(file.size>10*1024*1024)throw new Error("The timetable file is larger than 10 MB.");
+        const rows=await readTimetableFileRows(file),parsed=parseTimetableRows(rows);
+        renderTimetablePreview($("#timetableImportPreview"),parsed.preview);
+        if(parsed.issues.length){setTimetableToolStatus("timetableImportStatus",`${parsed.validCount} valid lesson(s); ${parsed.issues.length} issue(s). Correct the file and preview it again. ${parsed.issues.slice(0,3).join(" ")}`,"error");return}
+        pendingTimetableImport=parsed.records;
+        setTimetableToolStatus("timetableImportStatus",`${pendingTimetableImport.length} lesson(s) are ready. Review the preview before applying.`,"success");
+        applyButton.textContent=`Apply ${pendingTimetableImport.length} lessons`;applyButton.disabled=!pendingTimetableImport.length;
+      }catch(error){setTimetableToolStatus("timetableImportStatus",error.message,"error")}
+      finally{button.disabled=false}
+    });
+    async function applyTimetableBatch(records,applyButton,previewButton,statusId,previewId,modalId,description,kind){
+      const getPending=()=>kind==="import"?pendingTimetableImport:pendingTimetableGenerated,clearPending=()=>{if(kind==="import")pendingTimetableImport=[];else pendingTimetableGenerated=[]};
+      applyButton.disabled=true;previewButton.disabled=true;applyButton.textContent="Saving lessons...";
+      try{
+        const validation=validateTimetableRecords(records);
+        if(validation.issues.length){
+          renderTimetablePreview($("#"+previewId),validation.preview);
+          clearPending();
+          setTimetableToolStatus(statusId,`The timetable changed since preview. ${validation.issues[0]} Review the updated preview before applying.`,"error");
+          return;
+        }
+        const saveRecords=validation.records.map(record=>{const clean={...record};delete clean._importRow;return clean});
+        const result=await apiRequest("saveTimetableBatch",{records:saveRecords,campusId:activeCampusId||currentUser?.activeCampusId||"campus-default"});
+        if(!result.ok)throw new Error(result.error||"The timetable could not be saved.");
+        const saved=Array.isArray(result.savedRecords)?result.savedRecords:[];
+        if(saved.length){
+          const byId=new Map((data.timetable||[]).map(record=>[String(record.id),record]));
+          saved.forEach(record=>byId.set(String(record.id),record));
+          data.timetable=[...byId.values()];persist();renderOperationalData();
+        }
+        const warnings=Array.isArray(result.notificationWarnings)?[...new Set(result.notificationWarnings.filter(Boolean))]:[];
+        clearPending();
+        if(result.failedAt){
+          setTimetableToolStatus(statusId,`${saved.length} of ${saveRecords.length} lesson(s) were saved. The batch stopped at lesson ${Number(result.failedAt.index)||saved.length+1}: ${result.failedAt.error||"The lesson could not be saved."} Refresh the timetable before retrying the remaining lessons.${warnings.length?` Notification warning: ${warnings.join(" ")}`:""}`,"error");
+          return;
+        }
+        if(saved.length!==saveRecords.length)throw new Error(`The server confirmed ${saved.length} of ${saveRecords.length} lessons. Refresh the timetable before retrying.`);
+        closeTimetableTool(modalId);
+        toast(`${saved.length} ${description}${saved.length===1?"":"s"} saved.${warnings.length?` ${warnings.join(" ")}`:""}`);
+      }catch(error){clearPending();setTimetableToolStatus(statusId,error.message,"error")}
+      finally{applyButton.disabled=!getPending().length;previewButton.disabled=false;applyButton.textContent=getPending().length?`Apply ${getPending().length} lessons`:"Apply timetable"}
+    }
+    $("#applyTimetableImport").addEventListener("click",()=>{
+      if(pendingTimetableImport.length)applyTimetableBatch(pendingTimetableImport,$("#applyTimetableImport"),$("#previewTimetableImport"),"timetableImportStatus","timetableImportPreview","timetableImportModal","imported lesson","import");
+    });
+    const timetableGeneratorDayChoices=["Monday","Tuesday","Wednesday","Thursday","Friday"];
+    function timetableGeneratorClasses(){
+      const values=[...(data.academic||[]).filter(item=>String(item.itemType||"").toLowerCase()==="class").map(item=>item.name),...(data.student||[]).map(item=>item.className),...timetableTeachers().map(teacher=>teacher.className)];
+      return[...new Set(values.map(value=>String(value||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    }
+    function timetableGeneratorSubjects(){
+      const values=[...(data.academic||[]).filter(item=>String(item.itemType||"").toLowerCase()==="subject").map(item=>item.name),...timetableTeachers().flatMap(teacher=>teacherSubjects(teacher))];
+      return[...new Set(values.map(value=>String(value||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    }
+    function renderTimetableGeneratorSetup(){
+      const classes=timetableGeneratorClasses(),subjects=timetableGeneratorSubjects(),teachers=timetableTeachers();
+      $("#timetableGenerateClasses").innerHTML=classes.length?classes.map(name=>`<label class="timetable-choice"><input type="checkbox" value="${escapeHtml(name)}" checked>${escapeHtml(name)}</label>`).join(""):"<span>No classes are configured. Add classes in Academic center first.</span>";
+      $("#timetableGenerateSubjects").innerHTML=subjects.length?subjects.map(name=>`<label class="timetable-choice"><input type="checkbox" value="${escapeHtml(name)}" checked>${escapeHtml(name)}</label>`).join(""):"<span>No subjects or teacher subject assignments are configured.</span>";
+      $("#timetableTeacherAvailability").innerHTML=teachers.length?`<table class="timetable-availability"><thead><tr><th>Teacher</th>${timetableGeneratorDayChoices.map(day=>`<th>${day.slice(0,3)}</th>`).join("")}<th>Available from</th><th>Available to</th></tr></thead><tbody>${teachers.map(teacher=>`<tr data-teacher-email="${escapeHtml(String(teacher.email||"").trim().toLowerCase())}"><th>${escapeHtml(teacher.name||teacher.email)}</th>${timetableGeneratorDayChoices.map(day=>`<td><label class="timetable-availability-days"><input type="checkbox" data-availability-day="${day}" checked aria-label="${escapeHtml(teacher.name||teacher.email)} available ${day}"></label></td>`).join("")}<td><input type="time" data-availability-from value="08:00" aria-label="${escapeHtml(teacher.name||teacher.email)} available from"></td><td><input type="time" data-availability-to value="16:00" aria-label="${escapeHtml(teacher.name||teacher.email)} available to"></td></tr>`).join("")}</tbody></table>`:"<p>No teachers with valid email addresses were found. Add teacher records before generating.</p>";
+      pendingTimetableGenerated=[];$("#applyGeneratedTimetable").disabled=true;$("#timetableGeneratePreview").hidden=true;setTimetableToolStatus("timetableGenerateStatus","");
+    }
+    function readTimetableTeacherAvailability(){
+      const availability=new Map();
+      $$("#timetableTeacherAvailability tbody tr[data-teacher-email]").forEach(row=>{
+        const email=row.dataset.teacherEmail,from=row.querySelector("[data-availability-from]").value,to=row.querySelector("[data-availability-to]").value;
+        const days=new Set([...row.querySelectorAll("[data-availability-day]:checked")].map(input=>input.dataset.availabilityDay));
+        if(!from||!to||from>=to)throw new Error(`Set a valid availability time range for ${row.querySelector("th").textContent}.`);
+        availability.set(email,{days:days,from:from,to:to});
+      });
+      return availability;
+    }
+    function generateTimetableDraft(){
+      const classes=$$("#timetableGenerateClasses input:checked").map(input=>input.value),subjects=$$("#timetableGenerateSubjects input:checked").map(input=>input.value),days=$$("#timetableGenerateDays input:checked").map(input=>input.value);
+      if(!classes.length||!subjects.length||!days.length)throw new Error("Select at least one class, subject, and school day.");
+      const periodLength=Number($("#timetableGeneratePeriodLength").value),periodsPerDay=Number($("#timetableGeneratePeriods").value),frequency=Number($("#timetableGenerateFrequency").value),breakAfter=Number($("#timetableGenerateBreakAfter").value)||0,breakLength=Number($("#timetableGenerateBreakLength").value)||0,teacherLimit=Number($("#timetableGenerateTeacherLimit").value),startText=$("#timetableGenerateStart").value;
+      if(!startText||!Number.isInteger(periodLength)||periodLength<20||periodLength>120||!Number.isInteger(periodsPerDay)||periodsPerDay<1||periodsPerDay>12||!Number.isInteger(frequency)||frequency<1||frequency>5||!Number.isInteger(breakAfter)||breakAfter<0||breakAfter>periodsPerDay||!Number.isInteger(breakLength)||breakLength<0||!Number.isInteger(teacherLimit)||teacherLimit<1)throw new Error("Check the school-day, period, break, frequency, and teacher limit values.");
+      if(classes.length*subjects.length*frequency>100)throw new Error("This draft would exceed the 100-lesson batch limit. Select fewer classes or subjects, or lower lessons per subject.");
+      const availability=readTimetableTeacherAvailability(),startMinutes=Number(startText.slice(0,2))*60+Number(startText.slice(3,5)),slots=[],effectiveBreak=breakAfter>0&&breakAfter<periodsPerDay?breakLength:0;
+      if(startMinutes+periodsPerDay*periodLength+effectiveBreak>=24*60)throw new Error("The school day schedule must finish before midnight. Adjust the start time, period count, or break.");
+      days.forEach(day=>{
+        let minute=startMinutes;
+        for(let period=1;period<=periodsPerDay;period++){
+          const startTime=`${String(Math.floor(minute/60)%24).padStart(2,"0")}:${String(minute%60).padStart(2,"0")}`;
+          minute+=periodLength;
+          const endTime=`${String(Math.floor(minute/60)%24).padStart(2,"0")}:${String(minute%60).padStart(2,"0")}`;
+          slots.push({day:day,period:period,startTime:startTime,endTime:endTime});
+          if(period===breakAfter&&period<periodsPerDay)minute+=breakLength;
+        }
+      });
+      const campusId=activeCampusId||currentUser?.activeCampusId||"campus-default",scheduled=[...(data.timetable||[])],teacherDailyLoads=new Map(),classSubjectDayLoads=new Map(),classDayLoads=new Map(),unscheduled=[];
+      scheduled.forEach(record=>{
+        if(timetableCampus(record)!==campusId)return;
+        const teacherEmail=String(record.teacherEmail||"").trim().toLowerCase(),teacherKey=`${teacherEmail}|${record.day}`,pairKey=`${record.className}|${record.subject}|${record.day}`,classKey=`${record.className}|${record.day}`;
+        if(teacherEmail)teacherDailyLoads.set(teacherKey,(teacherDailyLoads.get(teacherKey)||0)+1);
+        classSubjectDayLoads.set(pairKey,(classSubjectDayLoads.get(pairKey)||0)+1);classDayLoads.set(classKey,(classDayLoads.get(classKey)||0)+1);
+      });
+      const pairs=classes.flatMap(className=>subjects.map(subject=>({className:className,subject:subject,teacherCount:timetableTeachers().filter(teacher=>teacherSupportsTimetable(teacher,className,subject)).length}))).sort((a,b)=>a.teacherCount-b.teacherCount||a.className.localeCompare(b.className)||a.subject.localeCompare(b.subject));
+      for(let occurrence=0;occurrence<frequency;occurrence++)pairs.forEach(pair=>{
+        const candidates=[];
+        slots.forEach(slot=>{
+          const record={day:slot.day,startTime:slot.startTime,endTime:slot.endTime,className:pair.className,subject:pair.subject,campusId:campusId};
+          const conflict=timetableConflict(record,scheduled);
+          if(conflict)return;
+          timetableTeachers().forEach(teacher=>{
+            const email=String(teacher.email||"").trim().toLowerCase(),rule=availability.get(email),loadKey=`${email}|${slot.day}`;
+            if(!teacherSupportsTimetable(teacher,pair.className,pair.subject)||!rule||!rule.days.has(slot.day)||slot.startTime<rule.from||slot.endTime>rule.to||(teacherDailyLoads.get(loadKey)||0)>=teacherLimit)return;
+            if(timetableConflict({...record,teacherEmail:email},scheduled))return;
+            const pairDayKey=`${pair.className}|${pair.subject}|${slot.day}`,classDayKey=`${pair.className}|${slot.day}`;
+            const score=(classSubjectDayLoads.get(pairDayKey)||0)*100+(classDayLoads.get(classDayKey)||0)*10+(teacherDailyLoads.get(loadKey)||0);
+            candidates.push({record:{...record,teacherEmail:email,teacherName:String(teacher.name||teacher.email||"")},teacherEmail:email,day:slot.day,score:score});
+          });
+        });
+        candidates.sort((a,b)=>a.score-b.score||a.day.localeCompare(b.day)||a.record.startTime.localeCompare(b.record.startTime)||a.teacherEmail.localeCompare(b.teacherEmail));
+        const chosen=candidates[0];
+        if(!chosen){unscheduled.push({row:"—",record:{day:"—",startTime:"",endTime:"",className:pair.className,subject:pair.subject},issue:`No conflict-free period and available teacher could be found for ${pair.className} · ${pair.subject}.`});return}
+        chosen.record.id=`timetable-generated-${Date.now()}-${scheduled.length}-${Math.random().toString(36).slice(2,7)}`;
+        scheduled.push(chosen.record);pendingTimetableGenerated.push(chosen.record);
+        const loadKey=`${chosen.teacherEmail}|${chosen.day}`,pairDayKey=`${pair.className}|${pair.subject}|${chosen.day}`,classDayKey=`${pair.className}|${chosen.day}`;
+        teacherDailyLoads.set(loadKey,(teacherDailyLoads.get(loadKey)||0)+1);classSubjectDayLoads.set(pairDayKey,(classSubjectDayLoads.get(pairDayKey)||0)+1);classDayLoads.set(classDayKey,(classDayLoads.get(classDayKey)||0)+1);
+      });
+      const generatedPreview=pendingTimetableGenerated.map((record,index)=>({row:index+1,record:record,issue:""})).concat(unscheduled);
+      renderTimetablePreview($("#timetableGeneratePreview"),generatedPreview);
+      $("#applyGeneratedTimetable").disabled=!pendingTimetableGenerated.length;
+      $("#applyGeneratedTimetable").textContent=`Apply ${pendingTimetableGenerated.length} lessons`;
+      setTimetableToolStatus("timetableGenerateStatus",`${pendingTimetableGenerated.length} lesson(s) can be scheduled.${unscheduled.length?` ${unscheduled.length} requested lesson(s) could not be placed; review the issues below.`:" Review the draft before applying."}`,unscheduled.length?"error":"success");
+    }
+    $("#openTimetableGenerator").addEventListener("click",()=>{if(currentUser?.role!=="admin"){toast("Only a school administrator can import or generate a timetable.");return}renderTimetableGeneratorSetup();openTimetableTool("timetableGenerateModal")});
+    $$("[data-close-timetable-generator]").forEach(button=>button.addEventListener("click",()=>closeTimetableTool("timetableGenerateModal")));
+    $("#timetableGenerateModal").addEventListener("click",event=>{if(event.target.id==="timetableGenerateModal")closeTimetableTool("timetableGenerateModal")});
+    $("#previewGeneratedTimetable").addEventListener("click",()=>{
+      const form=$("#timetableGenerateForm");
+      if(!form.reportValidity())return;
+      pendingTimetableGenerated=[];
+      try{generateTimetableDraft()}catch(error){$("#timetableGeneratePreview").hidden=true;$("#applyGeneratedTimetable").disabled=true;setTimetableToolStatus("timetableGenerateStatus",error.message,"error")}
+    });
+    $("#applyGeneratedTimetable").addEventListener("click",()=>{
+      if(pendingTimetableGenerated.length)applyTimetableBatch(pendingTimetableGenerated,$("#applyGeneratedTimetable"),$("#previewGeneratedTimetable"),"timetableGenerateStatus","timetableGeneratePreview","timetableGenerateModal","generated lesson","generator");
+    });
     const renderOperationalDataTimetableBase=renderOperationalData;renderOperationalData=function(){renderOperationalDataTimetableBase();renderTimetable()};
     $$(".landing-menu").forEach(menu=>{const menus=$$(".landing-menu"),closeOthers=()=>menus.filter(other=>other!==menu).forEach(other=>other.open=false);menu.addEventListener("focusin",closeOthers);menu.addEventListener("focusout",event=>{if(!menu.contains(event.relatedTarget))menu.open=false});menu.addEventListener("toggle",()=>{if(menu.open)closeOthers()})});
     forms.employee.fields.push(["subjects","Assigned subjects (comma-separated)","text",false],["permissions","Additional portal permissions","permissions",false]);
@@ -4226,7 +4596,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
     const applyAccessPortalIdentityBase=applyAccess;applyAccess=function(syncMessages=true){applyAccessPortalIdentityBase(syncMessages);$(".app").classList.toggle("parent-employee-portal",["parent","employee"].includes(currentUser?.role));$("#profileBtn").hidden=currentUser?.role==="admin"&&currentUser?.isCampusOwner!==true;renderSchoolHeaderBrand()};
     showView=function(id){const admin=currentUser?.role==="admin",parent=currentUser?.role==="parent",teacher=currentUser?.role==="employee"&&/teacher/i.test(currentUser?.jobRole||""),finance=employeeHasPermissionClient("fees"),grades=employeeHasPermissionClient("grades"),allowed=admin||id==="dashboard"||id==="inbox"||(teacher&&["attendance","timetable"].includes(id))||(finance&&id==="fees")||(grades&&id==="gradeEntry"&&schoolHasFeature("reportCards"))||(parent&&id==="parentFees"&&schoolHasFeature("fees"))||(parent&&id==="parentReportCards"&&schoolHasFeature("reportCards"));if(!allowed||!$("#"+id)||id==="campuses"&&currentUser?.isCampusOwner!==true)return;if(id==="fees"&&!schoolHasFeature("fees")){requestFeatureUpgrade("fees");return}if(id==="parentFees"&&!schoolHasFeature("fees")){requestFeatureUpgrade("fees");return}if(id==="campuses"&&!schoolHasFeature("multiCampus")){requestFeatureUpgrade("multiCampus");return}if(["reportCards","parentReportCards","gradeEntry"].includes(id)&&!schoolHasFeature("reportCards")){requestFeatureUpgrade("reportCards");return}$$(".view").forEach(view=>view.classList.toggle("active",view.id===id));$$(".nav button").forEach(button=>button.classList.toggle("active",button.dataset.view===id));$("#mainNav").classList.remove("open");if(id==="parentFees")renderParentFees();if(id==="gradeEntry"){renderGradeEntryForm();renderGradeEntryRows()}if(id==="reports")renderSchoolReports();if(id==="parentReportCards")renderParentReportCards();if(currentUser){savedView=id;sessionStorage.setItem("scholaroActiveView",id);localStorage.setItem(activeViewStorageKey(currentUser),id)}window.scrollTo({top:0,behavior:"smooth"})};
     const getSavedViewConnectedBase=getSavedViewFor;getSavedViewFor=function(user){const saved=localStorage.getItem(activeViewStorageKey(user))||"dashboard";if(saved==="parentFees"&&user?.role==="parent"&&schoolHasFeature("fees"))return"parentFees";if(saved==="gradeEntry"&&user?.role==="employee"&&employeeHasPermissionClient("grades"))return"gradeEntry";if(saved==="fees"&&user?.role==="employee"&&employeeHasPermissionClient("fees"))return"fees";return getSavedViewConnectedBase(user)};
-    const apiRequestConnectedBase=apiRequest;apiRequest=async function(action,payload={}){const withPortal=APP_SCRIPT_URL&&currentUser&&(["recordFeePayment","saveAttendanceRegister","announcement","sendReportCard"].includes(action)||action==="saveRecord"&&["attendance","timetable"].includes(payload.type));return apiRequestConnectedBase(action,withPortal?{...payload,portalUrl:payload.portalUrl||schoolPortalUrl()}:payload)};
+    const apiRequestConnectedBase=apiRequest;apiRequest=async function(action,payload={}){const withPortal=APP_SCRIPT_URL&&currentUser&&(["recordFeePayment","saveAttendanceRegister","announcement","sendReportCard"].includes(action)||action==="saveRecord"&&["attendance","timetable"].includes(payload.type)||action==="saveTimetableBatch");return apiRequestConnectedBase(action,withPortal?{...payload,portalUrl:payload.portalUrl||schoolPortalUrl()}:payload)};
     function initializeHeaderClock(){
       const clock=$("#headerClock"),timeElement=$("#headerClockTime"),dateElement=$("#headerClockDate"),templateSelect=$("#headerClockTemplate"),formatToggle=$("#headerClockFormat");
       if(!clock||!timeElement||!dateElement||!templateSelect||!formatToggle)return;

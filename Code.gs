@@ -467,6 +467,8 @@ function doPost(e) {
         }
         return json_(saveRecord_(body, accountSaved));
       }
+      case "saveTimetableBatch":
+        return json_(saveTimetableBatch_(body));
       case "saveAttendanceRegister":
         return json_(saveAttendanceRegister_(body));
       case "saveEmployeeLeave":
@@ -7399,6 +7401,55 @@ function saveTimetableRecord_(actor, record, body) {
     response.notificationWarning = "Timetable saved, but parent email and inbox delivery status could not be confirmed.";
   }
   return response;
+}
+
+function saveTimetableBatch_(body) {
+  const actor = body.authUser;
+  const tenant = body.schoolTenant || {};
+  if (String(actor && (actor.role || actor.type) || "").toLowerCase() !== "admin") {
+    return { ok: false, error: "Only a school administrator can import or generate a timetable." };
+  }
+  const records = Array.isArray(body.records) ? body.records : [];
+  if (!records.length || records.length > 100) {
+    return { ok: false, error: "Apply between 1 and 100 timetable lessons at a time." };
+  }
+  const owner = isSchoolOwnerAdmin_(actor, tenant);
+  const assignedCampusId = String(actor.campusId || "").trim();
+  const savedRecords = [];
+  const notificationWarnings = [];
+  for (let index = 0; index < records.length; index++) {
+    const source = records[index];
+    if (!source || typeof source !== "object" || Array.isArray(source)) {
+      return { ok: true, savedRecords: savedRecords, failedAt: { index: index + 1, error: "The timetable lesson is invalid." } };
+    }
+    const requestedCampusId = String(source.campusId || body.campusId || assignedCampusId || DEFAULT_CAMPUS_ID).trim();
+    const campusId = validatedCampusId_(tenant, requestedCampusId);
+    if (!campusId) {
+      return { ok: true, savedRecords: savedRecords, failedAt: { index: index + 1, error: "Select an active campus in this school workspace." } };
+    }
+    if (!owner && (!assignedCampusId || campusId !== assignedCampusId)) {
+      return { ok: true, savedRecords: savedRecords, failedAt: { index: index + 1, error: "You are not authorized to import timetable lessons for that campus." } };
+    }
+    let result;
+    try {
+      result = saveRecord_({
+        ...body,
+        action: "saveRecord",
+        type: "timetable",
+        campusId: campusId,
+        record: { ...source, campusId: campusId }
+      });
+    } catch (error) {
+      console.error(`Timetable batch stopped at lesson ${index + 1}: ${error.message}`);
+      return { ok: true, savedRecords: savedRecords, failedAt: { index: index + 1, error: error.message } };
+    }
+    if (!result.ok) {
+      return { ok: true, savedRecords: savedRecords, failedAt: { index: index + 1, error: result.error || "The lesson could not be saved." } };
+    }
+    savedRecords.push(result.record);
+    if (result.notificationWarning) notificationWarnings.push(result.notificationWarning);
+  }
+  return { ok: true, savedRecords: savedRecords, notificationWarnings: notificationWarnings };
 }
 
 function notifyTimetableParents_(record, previousRecord, actor, portalUrl) {
