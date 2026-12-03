@@ -41,6 +41,9 @@ const RECORD_SHEETS = {
   reportCard: "Report Cards",
   gradeScale: "Grading Scales",
   gradeEntry: "Teacher Grade Entries",
+  studentAssignment: "Student Assignments",
+  learningMaterial: "Learning Materials",
+  studentSubmission: "Student Assignment Submissions",
   followUp: "Student Follow-ups",
   studentConcern: "Student Welfare Cases",
   fee: "Fees",
@@ -55,6 +58,20 @@ const STUDENT_WELFARE_HEADERS = [
   "updatedAt", "updatedByEmail", "resolvedAt", "resolutionNotes"
 ];
 const SYSTEM_SHEETS = ["Dashboard", "Reports"];
+const STUDENT_PORTAL_SETTINGS_PREFIX = "STUDENT_PORTAL_SETTINGS:";
+const STUDENT_PORTAL_FILE_MAX_BYTES = 5 * 1024 * 1024;
+const STUDENT_PORTAL_FILE_MIME_EXTENSIONS = {
+  "image/jpeg": ["jpg", "jpeg"],
+  "image/png": ["png"],
+  "application/pdf": ["pdf"],
+  "application/msword": ["doc"],
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ["docx"],
+  "application/vnd.oasis.opendocument.text": ["odt"],
+  "application/rtf": ["rtf"],
+  "text/plain": ["txt"],
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": ["pptx"],
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ["xlsx"]
+};
 const TERMS_VERSION = "scholaro-terms-v4";
 const SCHOOL_DATA_EDIT_NOTICE = "Manage school records through Clasten. Changes made directly in Google Sheets will not synchronize with Clasten.";
 let requestSpreadsheetId = "";
@@ -257,7 +274,7 @@ function doPost(e) {
       if (requestedCampusId && requestedCampusId !== assignedCampusId) {
         return json_({ ok: false, error: "You are not authorized to access that campus." });
       }
-      const ownerOnlyActions = ["startSubscription", "schoolPaystackSettings", "saveSchoolPaystackSettings", "updateProfile", "getAuditLog", "inviteCampusAdmin", "saveUser", "completeBrandingSetup", "announcement", "publishAnnouncement", "editMessage", "deleteMessage", "saveAutopilotSettings"];
+      const ownerOnlyActions = ["startSubscription", "schoolPaystackSettings", "saveSchoolPaystackSettings", "updateProfile", "getAuditLog", "inviteCampusAdmin", "saveUser", "completeBrandingSetup", "announcement", "publishAnnouncement", "editMessage", "deleteMessage", "saveAutopilotSettings", "saveStudentPortalSettings"];
       if (ownerOnlyActions.includes(String(body.action || ""))) {
         return json_({ ok: false, error: "Only the school owner can manage this school-wide setting." });
       }
@@ -271,8 +288,8 @@ function doPost(e) {
         body.record.campusId = assignedCampusId;
       }
     }
-    const readOnlyActions = ["getRecords", "getIntelligence", "askIntelligence", "exportIntelligenceReport", "getStudentConcerns", "getCommandCentre", "getAutopilot", "messages", "markMessagesRead", "clearNotifications", "updateProfile", "updateNotificationPreferences", "subscription", "schoolPaystackSettings", "getAuditLog", "supportFeedback", "cbtListExams", "cbtListAttempts", "cbtListQuestionBank", "cbtGetExamForAuthor", "getIdCardRoster"];
-    const cbtActions = ["cbtListExams", "cbtListAttempts", "cbtListQuestionBank", "cbtGetExamForAuthor", "cbtSaveQuestionBank", "cbtCreateExam", "cbtUpdateExam", "cbtDeleteExam", "cbtReviewExam", "cbtGenerateAccessCodes", "cbtMarkWritten", "cbtReleaseResults"];
+    const readOnlyActions = ["getRecords", "getIntelligence", "askIntelligence", "exportIntelligenceReport", "getStudentConcerns", "getCommandCentre", "getAutopilot", "messages", "markMessagesRead", "clearNotifications", "updateProfile", "updateNotificationPreferences", "subscription", "schoolPaystackSettings", "getAuditLog", "supportFeedback", "cbtListExams", "cbtListAttempts", "cbtListQuestionBank", "cbtGetExamForAuthor", "getIdCardRoster", "getStudentPortalSettings", "studentPortalData", "downloadStudentPortalFile"];
+    const cbtActions = ["cbtListExams", "cbtListAttempts", "cbtListQuestionBank", "cbtGetExamForAuthor", "cbtSaveQuestionBank", "cbtCreateExam", "cbtUpdateExam", "cbtDeleteExam", "cbtReviewExam", "cbtPublishExam", "cbtGenerateAccessCodes", "cbtMarkWritten", "cbtReleaseResults"];
     const requiredFeature = body.action === "getIdCardRoster" || body.action === "issueIdCards"
       ? "idCards"
       : cbtActions.includes(body.action) ? "cbt" : "";
@@ -350,6 +367,22 @@ function doPost(e) {
         return json_(startSchoolFeePayment_(body, tenant));
       case "getRecords":
         return json_(getRecords_(body));
+      case "getStudentPortalSettings":
+        return json_(getStudentPortalSettings_(body));
+      case "saveStudentPortalSettings":
+        return json_(saveStudentPortalSettings_(body));
+      case "studentPortalData":
+        return json_(getStudentPortalData_(body));
+      case "uploadStudentPortalFile":
+        return json_(uploadStudentPortalFile_(body));
+      case "downloadStudentPortalFile":
+        return json_(downloadStudentPortalFile_(body));
+      case "studentSubmitAssignment":
+        return json_(submitStudentAssignment_(body));
+      case "gradeStudentSubmission":
+        return json_(gradeStudentSubmission_(body));
+      case "markStudentSubmissionReview":
+        return json_(markStudentSubmissionReview_(body));
       case "getIntelligence":
         if (!planSupportsFeature_(tenant.plan, "intelligence")) {
           return json_({ ok: false, error: "Clasten Intelligence requires the Enterprise plan. Upgrade the school plan to continue." });
@@ -405,6 +438,8 @@ function doPost(e) {
         return json_(deleteCbtExam_(body));
       case "cbtReviewExam":
         return json_(reviewCbtExam_(body));
+      case "cbtPublishExam":
+        return json_(publishCbtExam_(body));
       case "cbtGenerateAccessCodes":
         return json_(generateCbtAccessCodes_(body));
       case "cbtListAttempts":
@@ -1360,7 +1395,7 @@ function createCbtExam_(body) {
     id: Utilities.getUuid(), campusId: campusId, title: title, className: className,
     subject: subject, term: term, academicYear: academicYear,
     opensAt: opensAt, closesAt: closesAt,
-    durationMinutes: durationMinutes, status: admin ? "published" : "pending_review",
+    durationMinutes: durationMinutes, status: admin ? "approved" : "pending_review",
     questionsJson: JSON.stringify(questions),
     createdByEmail: String(body.authUser.email || "").trim().toLowerCase(),
     createdByName: String(body.authUser.name || ""),
@@ -1408,7 +1443,7 @@ function updateCbtExam_(body) {
     }
 
     exam = Object.assign({}, context.exam, details, {
-      status: admin && String(context.exam.status) === "published" ? "published" : "pending_review",
+      status: admin ? "approved" : "pending_review",
       reviewNotes: !admin || String(context.exam.status) === "rejected" ? "" : context.exam.reviewNotes || "",
       questionsJson: JSON.stringify(details.questions),
       updatedAt: new Date().toISOString()
@@ -1489,14 +1524,45 @@ function reviewCbtExam_(body) {
     if (decision === "approve" && !cbtQuestionJson_(exam).length) {
       return { ok: false, error: "Add at least one valid question before publishing this exam." };
     }
-    exam.status = decision === "approve" ? "published" : "rejected";
+    exam.status = decision === "approve" ? "approved" : "rejected";
     exam.reviewNotes = String(body.reviewNotes || "").trim().slice(0, 1000);
     exam.updatedAt = new Date().toISOString();
     cbtWrite_(CBT_EXAMS_SHEET, CBT_EXAM_HEADERS, exam);
   } finally {
     lock.releaseLock();
   }
-  logAudit_(body.authUser, `${decision}d CBT exam`, "cbtExam", exam.id, null, { reviewNotes: exam.reviewNotes });
+  logAudit_(body.authUser, decision === "approve" ? "approved CBT exam" : "rejected CBT exam", "cbtExam", exam.id, null, { reviewNotes: exam.reviewNotes });
+  return { ok: true, status: exam.status };
+}
+
+function publishCbtExam_(body) {
+  if (!cbtAdmin_(body)) return { ok: false, error: "Only an administrator can publish CBT exams." };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  let exam;
+  try {
+    exam = cbtRows_(CBT_EXAMS_SHEET, CBT_EXAM_HEADERS).find(item =>
+      String(item.id) === String(body.examId) &&
+      effectiveCampusId_(item) === String(body.campusId || DEFAULT_CAMPUS_ID)
+    );
+    if (!exam || String(exam.status) !== "approved") {
+      return { ok: false, error: "Approve this exam before publishing it." };
+    }
+    if (!cbtQuestionJson_(exam).length) {
+      return { ok: false, error: "Add at least one valid question before publishing this exam." };
+    }
+    if (String(exam.resultsReleased).toLowerCase() === "true") {
+      return { ok: false, error: "An exam with released results cannot be republished." };
+    }
+    exam.status = "published";
+    exam.updatedAt = new Date().toISOString();
+    cbtWrite_(CBT_EXAMS_SHEET, CBT_EXAM_HEADERS, exam);
+  } finally {
+    lock.releaseLock();
+  }
+  logAudit_(body.authUser, "published CBT exam", "cbtExam", exam.id, null, {
+    title: exam.title, className: exam.className, subject: exam.subject
+  });
   return { ok: true, status: exam.status };
 }
 
@@ -2578,7 +2644,7 @@ function inviteCampusAdmin_(body) {
   try {
     const sheet = ensureHeaders_(USERS, [
       "id", "name", "email", "password", "passwordHash", "passwordSalt", "role", "type",
-      "jobRole", "department", "className", "childStudentId", "profilePicture", "sessionVersion", "campusId",
+      "jobRole", "department", "className", "childStudentId", "studentId", "studentPortalActive", "profilePicture", "sessionVersion", "campusId",
       "campusId", "campusAdminActivationTokenHash", "campusAdminActivationTokenExpiresAt"
     ]);
     const values = sheet.getDataRange().getValues();
@@ -3220,7 +3286,7 @@ function login_(body) {
   account.email = email;
   const role = String(account.role || "").trim().toLowerCase();
   const type = String(account.type || "").trim().toLowerCase();
-  const validRoles = ["admin", "employee", "parent"];
+  const validRoles = ["admin", "employee", "parent", "student"];
   account.role = validRoles.includes(role) ? role : validRoles.includes(type) ? type : role;
   account.type = validRoles.includes(type) ? type : account.role;
   const isOwner = isSchoolOwnerAdmin_(account, tenant);
@@ -3238,6 +3304,13 @@ function login_(body) {
   }
   if (loginEntry === "campusPortal" && account.role !== "admin") {
     return { ok: false, error: "The campus administrator sign-in is only available to administrator accounts. Use your school's portal link to sign in." };
+  }
+  if (account.role === "student") {
+    if (loginEntry !== "schoolPortal") {
+      return { ok: false, error: "Student accounts must sign in through their school's portal link." };
+    }
+    const eligibility = studentPortalEligibility_(account, tenant);
+    if (!eligibility.ok) return eligibility;
   }
   if (account.role === "admin") return startAdminCampusLogin_(account, tenant);
   if (["employee", "parent"].includes(account.role)) {
@@ -5172,6 +5245,9 @@ function getRecords_(body) {
   if (!account) {
     return { ok: false, error: "User account was not found. Please sign in again." };
   }
+  if (String(account.role || account.type || "").toLowerCase() === "student") {
+    return { ok: false, error: "Student accounts must use the student portal endpoint." };
+  }
 
   const tenant = body.schoolTenant || {};
   const campuses = ensureDefaultCampus_();
@@ -5196,23 +5272,27 @@ function getRecords_(body) {
   const isTeacher = role === "employee" && String(employeeRecord && employeeRecord.role || account.jobRole || "").toLowerCase().includes("teacher");
   const canEnterGrades = role === "employee" && employeeHasPermission_(employeeRecord, "grades");
   const canManageFees = role === "employee" && employeeHasPermission_(employeeRecord, "fees");
+  const parentPortalSettings = role === "parent" ? studentPortalSettings_(tenant.tenantId) : null;
+  const parentCanViewSubmissions = Boolean(parentPortalSettings &&
+    parentPortalSettings.enabled &&
+    parentPortalSettings.modules.assignments &&
+    parentPortalSettings.modules.assignmentSubmissions);
   const roleVisibleRecordTypes = role === "admin"
     ? allRecordTypes.filter(type => type !== "employeeAttendance")
     : role === "parent"
       ? ["student", "attendance", "reportCard", "fee", "feeInvoice", "feePlan"]
+        .concat(parentCanViewSubmissions ? ["studentAssignment", "studentSubmission"] : [])
       : role === "employee"
         ? ["employee", "employeeLeave"]
-          .concat(isTeacher ? ["student", "attendance", "timetable"] : [])
-          .concat(canEnterGrades ? ["student", "academic", "gradeEntry"] : [])
+          .concat(isTeacher ? ["student", "attendance", "timetable", "studentAssignment", "learningMaterial"] : [])
+          .concat(canEnterGrades ? ["student", "academic", "gradeEntry", "studentSubmission"] : [])
           .concat(canManageFees ? ["student", "fee", "feeInvoice", "feePlan"] : [])
         : [];
   const requestedRecordTypes = Array.isArray(body.recordTypes)
     ? [...new Set(body.recordTypes.map(type => String(type || "")))]
       .filter(type => allRecordTypes.includes(type) && roleVisibleRecordTypes.includes(type))
     : roleVisibleRecordTypes;
-  const visibleRecordTypes = needsMigration
-    ? allRecordTypes.filter(type => type !== "employeeAttendance")
-    : requestedRecordTypes;
+  const visibleRecordTypes = requestedRecordTypes;
   const records = Object.fromEntries(allRecordTypes.map(type => [type, []]));
   visibleRecordTypes.forEach(type => {
     records[type] = readSchoolRecords_(type);
@@ -5224,7 +5304,7 @@ function getRecords_(body) {
         const record = JSON.parse(row.dataJson);
         if (!records[row.type].some(existing => String(existing.id) === String(record.id))) {
           writeSchoolRecord_(row.type, record);
-          records[row.type].push(record);
+          if (requestedRecordTypes.includes(row.type)) records[row.type].push(record);
         }
       } catch (error) {
         console.error(`Skipped invalid ${row.type} record ${row.id}: ${error.message}`);
@@ -5361,6 +5441,52 @@ function getRecords_(body) {
       linkedStudentIds.has(String(record.studentId || "").trim()) &&
       String(record.parentEmail || "").toLowerCase() === email
     );
+    if (parentCanViewSubmissions) {
+      const linkedStudentsById = new Map(records.student.map(student => [
+        String(student.studentId || "").trim(),
+        student
+      ]));
+      const visibleAssignments = (records.studentAssignment || []).filter(assignment =>
+        String(assignment.status || "published").toLowerCase() === "published" &&
+        records.student.some(student =>
+          String(student.className || "").trim().toLowerCase() === String(assignment.className || "").trim().toLowerCase() &&
+          effectiveCampusId_(student) === effectiveCampusId_(assignment)
+        )
+      );
+      const visibleAssignmentsById = new Map(visibleAssignments.map(assignment => [String(assignment.id || ""), assignment]));
+      records.studentAssignment = visibleAssignments.map(assignment => ({
+        id: assignment.id || "",
+        campusId: effectiveCampusId_(assignment),
+        className: assignment.className || "",
+        title: assignment.title || "",
+        subject: assignment.subject || "",
+        instructions: assignment.instructions || "",
+        dueAt: assignment.dueAt || "",
+        attachmentUrl: assignment.attachmentUrl || "",
+        attachmentFileId: assignment.attachmentFileId || "",
+        attachmentFileName: assignment.attachmentFileName || ""
+      }));
+      records.studentSubmission = (records.studentSubmission || []).filter(submission => {
+        const student = linkedStudentsById.get(String(submission.studentId || "").trim());
+        const assignment = visibleAssignmentsById.get(String(submission.assignmentId || ""));
+        return Boolean(student && assignment &&
+          String(student.className || "").trim().toLowerCase() === String(assignment.className || "").trim().toLowerCase() &&
+          effectiveCampusId_(student) === effectiveCampusId_(assignment) &&
+          effectiveCampusId_(submission) === effectiveCampusId_(student));
+      }).map(submission => ({
+        studentId: submission.studentId || "",
+        studentName: submission.studentName || "",
+        className: submission.className || "",
+        assignmentId: submission.assignmentId || "",
+        text: submission.text || "",
+        status: submission.status || "",
+        submittedAt: submission.submittedAt || "",
+        grade: submission.grade || "",
+        feedback: submission.feedback || "",
+        attachmentFileId: submission.attachmentFileId || "",
+        attachmentFileName: submission.attachmentFileName || ""
+      }));
+    }
     records.fee = records.fee.filter(record =>
       record.parentEmail === email || linkedStudentIds.has(String(record.studentId || "").trim())
     );
@@ -5389,6 +5515,15 @@ function getRecords_(body) {
     const assignedClass = String(employeeRecord && employeeRecord.className || account.className || "");
     records.timetable = isTeacher
       ? (records.timetable || []).filter(record => String(record.teacherEmail || "").toLowerCase() === email)
+      : [];
+    records.studentAssignment = isTeacher
+      ? (records.studentAssignment || []).filter(record => String(record.className || "") === assignedClass)
+      : [];
+    records.learningMaterial = isTeacher
+      ? (records.learningMaterial || []).filter(record => String(record.className || "") === assignedClass)
+      : [];
+    records.studentSubmission = isTeacher && canEnterGrades
+      ? (records.studentSubmission || []).filter(record => String(record.className || "") === assignedClass)
       : [];
     records.attendance = isTeacher
       ? (records.attendance || []).filter(record => String(record.className || "") === assignedClass)
@@ -6287,13 +6422,81 @@ function saveRecord_(body, accountSaved = false) {
   }
   const type = String(body.type || "");
   const record = body.record;
-  const allowedTypes = ["campus", "student", "employee", "parent", "application", "academic", "attendance", "timetable", "reportCard", "gradeScale", "gradeEntry", "followUp", "fee", "feePlan", "event"];
+  const allowedTypes = ["campus", "student", "employee", "parent", "application", "academic", "attendance", "timetable", "reportCard", "gradeScale", "gradeEntry", "followUp", "fee", "feePlan", "event", "studentAssignment", "learningMaterial"];
   if (!allowedTypes.includes(type) || !record || typeof record !== "object") {
     return { ok: false, error: "The school record is invalid." };
   }
   const role = String(actor.role || actor.type || "").toLowerCase();
   const tenant = body.schoolTenant || findTenantBySpreadsheetId_(requestSpreadsheetId) || {};
   const recordData = { ...record };
+  let canManageLearningContent = false;
+  if (["studentAssignment", "learningMaterial"].includes(type)) {
+    const employee = role === "employee" ? readSchoolRecords_("employee").find(item =>
+      String(item.email || "").trim().toLowerCase() === String(actor.email || "").trim().toLowerCase()
+    ) : null;
+    const isTeacher = employee && String(employee.role || actor.jobRole || "").toLowerCase().includes("teacher");
+    if (role !== "admin" && !isTeacher) {
+      return { ok: false, error: "Only an administrator or teacher can publish student learning content." };
+    }
+    const className = String(recordData.className || "").trim();
+    if (!className || employee && className.toLowerCase() !== String(employee.className || "").trim().toLowerCase()) {
+      return { ok: false, error: "Teachers can publish learning content only for their assigned class." };
+    }
+    const assignedSubjects = String(employee && employee.subjects || "").split(/[,;\n]/).map(value => value.trim().toLowerCase()).filter(Boolean);
+    if (employee && assignedSubjects.length &&
+        !assignedSubjects.includes(String(recordData.subject || "").trim().toLowerCase())) {
+      return { ok: false, error: "Teachers can publish learning content only for their assigned subjects." };
+    }
+    const title = String(recordData.title || "").trim();
+    if (!title || title.length > 160) return { ok: false, error: "Enter a title up to 160 characters long." };
+    const subject = String(recordData.subject || "").trim();
+    if (!subject || subject.length > 100) return { ok: false, error: "Enter a subject up to 100 characters long." };
+    recordData.title = title;
+    recordData.className = className;
+    recordData.subject = subject;
+    const contentCampusId = validatedCampusId_(tenant,
+      recordData.campusId || body.campusId || employee && effectiveCampusId_(employee) || actor.campusId || DEFAULT_CAMPUS_ID
+    );
+    if (!contentCampusId) return { ok: false, error: "Select an active campus in this school workspace." };
+    recordData.campusId = employee ? effectiveCampusId_(employee) : contentCampusId;
+    canManageLearningContent = role === "employee";
+    if (type === "studentAssignment") {
+      const dueAt = new Date(recordData.dueAt || "").getTime();
+      const instructions = String(recordData.instructions || "").trim();
+      if (!Number.isFinite(dueAt) || !instructions || instructions.length > 5000) {
+        return { ok: false, error: "Assignments need a valid deadline and instructions up to 5,000 characters." };
+      }
+      const attachmentUrl = String(recordData.attachmentUrl || "").trim();
+      if (attachmentUrl && !/^https:\/\/[^\s]+$/i.test(attachmentUrl)) {
+        return { ok: false, error: "Assignment attachment links must use HTTPS." };
+      }
+      const attachment = studentPortalUploadedContentFile_(
+        recordData.attachmentFileId, actor, tenant, "studentAssignment", recordData
+      );
+      if (recordData.attachmentFileId && !attachment) {
+        return { ok: false, error: "The assignment file upload is invalid or does not belong to this class." };
+      }
+      Object.assign(recordData, attachment || {});
+      recordData.instructions = instructions;
+      recordData.dueAt = new Date(dueAt).toISOString();
+      recordData.attachmentUrl = attachmentUrl;
+    } else {
+      const url = String(recordData.url || "").trim();
+      const attachment = studentPortalUploadedContentFile_(
+        recordData.attachmentFileId, actor, tenant, "learningMaterial", recordData
+      );
+      if (recordData.attachmentFileId && !attachment) {
+        return { ok: false, error: "The learning-material upload is invalid or does not belong to this class." };
+      }
+      if (!url && !attachment) return { ok: false, error: "Add a secure HTTPS resource link or upload a file." };
+      if (url && !/^https:\/\/[^\s]+$/i.test(url)) return { ok: false, error: "Learning material links must use HTTPS." };
+      Object.assign(recordData, attachment || {});
+      recordData.url = url;
+      recordData.description = String(recordData.description || "").trim().slice(0, 1000);
+    }
+    recordData.status = "published";
+    recordData.createdByEmail = String(actor.email || "");
+  }
   if (type === "employee") {
     if (role !== "admin") return { ok: false, error: "Only a school administrator can manage employee permissions." };
     const permissions = (Array.isArray(recordData.permissions)
@@ -6579,7 +6782,7 @@ function saveRecord_(body, accountSaved = false) {
   }
   const canRecordAttendance = Boolean(attendanceEmployee);
   const canEnterGrade = role === "employee" && type === "gradeEntry";
-  if (role !== "admin" && !canRecordAttendance && !canEnterGrade) {
+  if (role !== "admin" && !canRecordAttendance && !canEnterGrade && !canManageLearningContent) {
     return { ok: false, error: "You do not have permission to save this school record." };
   }
 
@@ -7394,11 +7597,14 @@ function saveTimetableRecord_(actor, record, body) {
     lock.releaseLock();
   }
   try {
-    const notificationWarning = notifyTimetableParents_(record, previousRecord, actor, body && body.portalUrl);
-    if (notificationWarning) response.notificationWarning = notificationWarning;
+    const notificationWarnings = [
+      notifyTimetableParents_(record, previousRecord, actor, body && body.portalUrl),
+      notifyTimetableStudents_(record, previousRecord, actor, body && body.portalUrl, body && body.schoolTenant)
+    ].filter(Boolean);
+    if (notificationWarnings.length) response.notificationWarning = notificationWarnings.join(" ");
   } catch (error) {
-    console.error(`Timetable was saved, but parent notifications could not be processed: ${error.message}`);
-    response.notificationWarning = "Timetable saved, but parent email and inbox delivery status could not be confirmed.";
+    console.error(`Timetable was saved, but family notifications could not be processed: ${error.message}`);
+    response.notificationWarning = "Timetable saved, but student or parent notification delivery could not be confirmed.";
   }
   return response;
 }
@@ -7507,6 +7713,64 @@ function notifyTimetableParents_(record, previousRecord, actor, portalUrl) {
     return `Timetable saved. Email sent to ${emailSent} parent(s); ${optedOut} have email updates off and ${failed} email(s) failed. ${inboxFailed ? `${inboxFailed} parent inbox message(s) also failed.` : "Inbox fallbacks were saved where available."}`;
   }
   return `Timetable saved and emailed to ${emailSent} parent(s); inbox copies are available.`;
+}
+
+function notifyTimetableStudents_(record, previousRecord, actor, portalUrl, tenant) {
+  const changedFields = ["day", "startTime", "endTime", "className", "subject", "room", "teacherEmail"];
+  if (previousRecord && !changedFields.some(field =>
+    String(previousRecord[field] || "") !== String(record[field] || "")
+  )) return "";
+  const settings = studentPortalSettings_(tenant && tenant.tenantId);
+  if (!settings.enabled || !settings.modules.timetable) return "";
+  const students = readSchoolRecords_("student").filter(student =>
+    isActiveStudent_(student) &&
+    String(student.className || "").trim().toLowerCase() === String(record.className || "").trim().toLowerCase() &&
+    effectiveCampusId_(student) === effectiveCampusId_(record)
+  );
+  const studentIds = new Set(students.map(student => String(student.studentId || "").trim()));
+  const studentById = new Map(students.map(student => [String(student.studentId || "").trim(), student]));
+  const accounts = readRows_(USERS).filter(account =>
+    String(account.role || account.type || "").toLowerCase() === "student" &&
+    String(account.studentPortalActive || "").toLowerCase() !== "false" &&
+    studentIds.has(String(account.studentId || "").trim()) &&
+    String(account.email || "").trim()
+  ).filter(account => studentPortalEligibility_(account, tenant).ok);
+  if (!accounts.length) return "";
+  const safePortalUrl = /^https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/[^\s]*)?$/i.test(String(portalUrl || "").trim())
+    ? String(portalUrl).trim()
+    : "";
+  const isUpdate = Boolean(previousRecord);
+  const detail = `${record.day}, ${record.startTime}–${record.endTime} · ${record.subject}${record.room ? ` · Room ${record.room}` : ""}`;
+  let emailSent = 0;
+  let inboxFailed = 0;
+  let emailFailed = 0;
+  accounts.forEach(account => {
+    const student = studentById.get(String(account.studentId || "").trim());
+    const studentName = `${student && student.firstName || ""} ${student && student.lastName || ""}`.trim();
+    const subject = `Timetable ${isUpdate ? "updated" : "scheduled"} · ${record.className}`;
+    const message = `${record.className} timetable was ${isUpdate ? "updated" : "scheduled"} for ${detail}.${studentName ? ` This applies to ${studentName}.` : ""}`;
+    try {
+      appendInboxMessage_(account.email, subject, message, actor.name || "School", "inbox");
+    } catch (error) {
+      inboxFailed++;
+      console.error(`Could not save a timetable update for student ${account.email}: ${error.message}`);
+    }
+    try {
+      MailApp.sendEmail({
+        to: String(account.email).trim(),
+        subject: subject,
+        body: `${message}\nSign in to your Student Portal for the latest schedule.${safePortalUrl ? `\n${safePortalUrl}` : ""}`
+      });
+      emailSent++;
+    } catch (error) {
+      emailFailed++;
+      console.error(`Timetable was saved, but student email delivery failed for ${account.email}: ${error.message}`);
+    }
+  });
+  if (inboxFailed || emailFailed) {
+    return `Student timetable alerts: ${emailSent} email(s) sent, ${emailFailed} failed, and ${inboxFailed} inbox alert(s) failed.`;
+  }
+  return `Student timetable alerts were sent to ${emailSent} student account(s).`;
 }
 
 function deleteRecord_(body) {
@@ -7626,6 +7890,778 @@ function deleteRecord_(body) {
   return { ok: true };
 }
 
+function defaultStudentPortalSettings_() {
+  return {
+    enabled: false,
+    levels: { nursery: false, primary: false, juniorSecondary: true, seniorSecondary: true },
+    modules: {
+      learning: true, assignments: true, examinations: true, results: true,
+      timetable: true, announcements: true, attendance: true, profile: true,
+      assignmentSubmissions: true
+    }
+  };
+}
+
+function studentPortalSettings_(tenantId) {
+  const key = `${STUDENT_PORTAL_SETTINGS_PREFIX}${cacheKey_(tenantId)}`;
+  const raw = PropertiesService.getScriptProperties().getProperty(key);
+  if (!raw) return defaultStudentPortalSettings_();
+  let saved;
+  try {
+    saved = JSON.parse(raw);
+  } catch (error) {
+    console.error(`Could not read student portal settings for tenant key ${cacheKey_(tenantId)}: ${error.message}`);
+    throw new Error("Student Portal settings could not be read. Contact the school administrator.");
+  }
+  const defaults = defaultStudentPortalSettings_();
+  return {
+    enabled: saved.enabled === true,
+    levels: Object.fromEntries(Object.keys(defaults.levels).map(level => [level, saved.levels && saved.levels[level] === true])),
+    modules: Object.fromEntries(Object.keys(defaults.modules).map(module => [module, saved.modules && saved.modules[module] !== false]))
+  };
+}
+
+function getStudentPortalSettings_(body) {
+  const actor = body.authUser || {};
+  if (String(actor.role || actor.type || "").toLowerCase() !== "admin") {
+    return { ok: false, error: "Only a school administrator can view Student Portal settings." };
+  }
+  const tenant = body.schoolTenant || {};
+  const studentsById = new Map(readSchoolRecords_("student").map(student =>
+    [String(student.studentId || "").trim().toLowerCase(), student]
+  ));
+  const accounts = readRows_(USERS).filter(account =>
+    String(account.role || account.type || "").toLowerCase() === "student"
+  ).filter(account => isSchoolOwnerAdmin_(actor, tenant) ||
+    effectiveCampusId_(studentsById.get(String(account.studentId || "").trim().toLowerCase()) || { campusId: account.campusId }) === String(actor.campusId || DEFAULT_CAMPUS_ID)
+  ).map(account => ({
+    id: account.id || "",
+    name: account.name || "",
+    email: String(account.email || "").toLowerCase(),
+    studentId: account.studentId || "",
+    studentPortalActive: String(account.studentPortalActive || "").toLowerCase() !== "false"
+  }));
+  return { ok: true, settings: studentPortalSettings_(tenant.tenantId), accounts: accounts };
+}
+
+function saveStudentPortalSettings_(body) {
+  const actor = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  if (String(actor.role || actor.type || "").toLowerCase() !== "admin" ||
+      !isSchoolOwnerAdmin_(actor, tenant)) {
+    return { ok: false, error: "Only the school owner can manage Student Portal settings." };
+  }
+  const supplied = body.settings;
+  if (!supplied || typeof supplied !== "object" || Array.isArray(supplied)) {
+    return { ok: false, error: "Student Portal settings are invalid." };
+  }
+  const defaults = defaultStudentPortalSettings_();
+  const settings = {
+    enabled: supplied.enabled === true,
+    levels: {},
+    modules: {}
+  };
+  Object.keys(defaults.levels).forEach(level => {
+    settings.levels[level] = supplied.levels && supplied.levels[level] === true;
+  });
+  Object.keys(defaults.modules).forEach(module => {
+    settings.modules[module] = supplied.modules && supplied.modules[module] === true;
+  });
+  const key = `${STUDENT_PORTAL_SETTINGS_PREFIX}${cacheKey_(tenant.tenantId)}`;
+  PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(settings));
+  let reminderWarning = "";
+  if (settings.enabled && settings.modules.assignments) {
+    try {
+      ensureStudentAssignmentReminderTrigger_();
+    } catch (error) {
+      console.error(`Student Portal settings were saved, but deadline reminder scheduling failed: ${error.message}`);
+      reminderWarning = "Settings were saved, but automatic email reminders could not be scheduled. Reauthorize the Apps Script project and save settings again.";
+    }
+  }
+  return { ok: true, settings: settings, reminderWarning: reminderWarning };
+}
+
+function ensureStudentAssignmentReminderTrigger_() {
+  const handler = "sendStudentAssignmentReminders_";
+  if (ScriptApp.getProjectTriggers().some(trigger => trigger.getHandlerFunction() === handler)) return false;
+  ScriptApp.newTrigger(handler).timeBased().everyHours(6).create();
+  return true;
+}
+
+function sendStudentAssignmentReminders_() {
+  const tenants = readRowsFrom_(registrySheet_()).filter(tenant => tenant.tenantId && tenant.spreadsheetId);
+  const now = Date.now();
+  const reminderWindow = 24 * 60 * 60 * 1000;
+  let sent = 0;
+  let failed = 0;
+  const previousSpreadsheetId = requestSpreadsheetId;
+  tenants.forEach(tenant => {
+    try {
+      requestSpreadsheetId = String(tenant.spreadsheetId);
+      if (!isSubscriptionUsable_(tenant)) return;
+      const settings = studentPortalSettings_(tenant.tenantId);
+      if (!settings.enabled || !settings.modules.assignments) return;
+      const reminderLogSheet = ensureHeaders_("Student Assignment Reminder Log", ["id", "studentId", "assignmentId", "sentAt"]);
+      const sentReminderIds = new Set(readRows_(reminderLogSheet).map(row => String(row.id || "")));
+      const students = readSchoolRecords_("student");
+      const assignments = readSchoolRecords_("studentAssignment").filter(assignment =>
+        String(assignment.status || "published").toLowerCase() === "published" &&
+        Number.isFinite(new Date(assignment.dueAt || "").getTime()) &&
+        new Date(assignment.dueAt).getTime() > now &&
+        new Date(assignment.dueAt).getTime() - now <= reminderWindow
+      );
+      if (!assignments.length) return;
+      const accounts = readRows_(USERS).filter(account =>
+        String(account.role || account.type || "").toLowerCase() === "student" &&
+        String(account.studentPortalActive || "").toLowerCase() !== "false" &&
+        String(account.email || "").trim()
+      );
+      assignments.forEach(assignment => {
+        students.filter(student =>
+          isActiveStudent_(student) &&
+          String(student.className || "").trim().toLowerCase() === String(assignment.className || "").trim().toLowerCase() &&
+          effectiveCampusId_(student) === effectiveCampusId_(assignment)
+        ).forEach(student => {
+          const account = accounts.find(item =>
+            String(item.studentId || "").trim().toLowerCase() === String(student.studentId || "").trim().toLowerCase()
+          );
+          if (!account) return;
+          const eligibility = studentPortalEligibility_(account, tenant);
+          if (!eligibility.ok) return;
+          const submission = readSchoolRecords_("studentSubmission").find(item =>
+            String(item.studentId || "").trim() === String(student.studentId || "").trim() &&
+            String(item.assignmentId || "") === String(assignment.id || "")
+          );
+          if (submission && ["submitted", "late", "under review", "graded"].includes(String(submission.status || "").toLowerCase())) return;
+          const reminderId = cacheKey_(`${tenant.tenantId}:${student.studentId}:${assignment.id}:${assignment.dueAt}`);
+          if (sentReminderIds.has(reminderId)) return;
+          const dueAt = new Date(assignment.dueAt);
+          const dueText = Utilities.formatDate(dueAt, Session.getScriptTimeZone(), "EEE, d MMM yyyy HH:mm");
+          const message = `"${assignment.title}" for ${assignment.subject || "class"} is due ${dueText}. Sign in to your Student Portal to review the instructions and submit your work.`;
+          try {
+            MailApp.sendEmail({
+              to: String(account.email).trim(),
+              subject: `Assignment due soon · ${assignment.title || "Class assignment"}`,
+              body: message
+            });
+            appendRecord_(reminderLogSheet, {
+              id: reminderId,
+              studentId: student.studentId,
+              assignmentId: assignment.id,
+              sentAt: new Date().toISOString()
+            });
+            sentReminderIds.add(reminderId);
+            sent++;
+          } catch (error) {
+            failed++;
+            console.error(`Could not send an assignment reminder to ${account.email}: ${error.message}`);
+          }
+        });
+      });
+    } catch (error) {
+      failed++;
+      console.error(`Could not process assignment reminders for ${tenant.schoolCode || tenant.tenantId}: ${error.message}`);
+    }
+  });
+  requestSpreadsheetId = previousSpreadsheetId;
+  return { sent: sent, failed: failed };
+}
+
+function studentEducationLevel_(className) {
+  const name = String(className || "").trim().toLowerCase();
+  if (/\b(nursery|pre.?school|kindergarten|creche|cr[eè]che|kg\s*[0-3])\b/.test(name)) return "nursery";
+  if (/\b(primary|grade\s*[1-6]|year\s*[1-6]|basic\s*[1-6]|p\s*[1-6])\b/.test(name)) return "primary";
+  if (/\b(junior|jss|js\s*[1-3]|basic\s*[7-9]|grade\s*[7-9]|year\s*[7-9])\b/.test(name)) return "juniorSecondary";
+  if (/\b(senior|sss|ss\s*[1-3]|basic\s*(1[0-2])|grade\s*(1[0-2])|year\s*(1[0-2]))\b/.test(name)) return "seniorSecondary";
+  return "";
+}
+
+function studentPortalEligibility_(account, tenant) {
+  const settings = studentPortalSettings_(tenant && tenant.tenantId);
+  if (!settings.enabled) return { ok: false, error: "The Student Portal is currently disabled by your school." };
+  if (account.studentPortalActive === false || String(account.studentPortalActive || "").toLowerCase() === "false") {
+    return { ok: false, error: "This student account is inactive. Contact your school administrator." };
+  }
+  const studentId = String(account.studentId || "").trim();
+  if (!studentId) return { ok: false, error: "This student account is not linked to a student record. Contact your school administrator." };
+  const linkedStudents = readSchoolRecords_("student").filter(record =>
+    String(record.studentId || "").trim().toLowerCase() === studentId.toLowerCase() &&
+    isActiveStudent_(record)
+  );
+  if (linkedStudents.length > 1) {
+    return { ok: false, error: "The linked student ID is ambiguous. Contact your school administrator." };
+  }
+  const student = linkedStudents[0];
+  if (!student) return { ok: false, error: "The linked student record is unavailable or inactive. Contact your school administrator." };
+  const level = studentEducationLevel_(student.className);
+  if (!level || settings.levels[level] !== true) {
+    return { ok: false, error: "Student Portal access is not enabled for this student's school level." };
+  }
+  return { ok: true, student: student, settings: settings };
+}
+
+function getStudentPortalData_(body) {
+  const account = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  if (String(account.role || account.type || "").toLowerCase() !== "student") {
+    return { ok: false, error: "Only a student account can access this portal." };
+  }
+  const eligibility = studentPortalEligibility_(account, tenant);
+  if (!eligibility.ok) return eligibility;
+  const student = eligibility.student;
+  const settings = eligibility.settings;
+  const studentId = String(student.studentId || "");
+  const className = String(student.className || "").trim().toLowerCase();
+  const campusId = effectiveCampusId_(student);
+  const modules = settings.modules;
+  const data = { student: null, attendance: [], timetable: [], results: [], examResults: [], assignments: [], submissions: [], learningMaterials: [], announcements: [], examinations: [] };
+  data.student = {
+    studentId: student.studentId || "",
+    firstName: student.firstName || "",
+    lastName: student.lastName || "",
+    className: student.className || "",
+    arm: student.arm || "",
+    admissionDate: student.admissionDate || "",
+    phone: modules.profile ? student.phone || "" : "",
+    phoneCountry: modules.profile ? student.phoneCountry || "" : "",
+    address: modules.profile ? student.address || "" : "",
+    profilePicture: modules.profile ? student.profilePicture || student.passport || "" : "",
+    academicYear: student.academicYear || "",
+    guardianName: modules.profile ? student.guardian || student.guardianName || "" : ""
+  };
+  if (modules.attendance) {
+    data.attendance = readSchoolRecords_("attendance").filter(record =>
+      String(record.studentId || "").trim() === studentId &&
+      effectiveCampusId_(record) === campusId
+    ).map(record => ({
+      date: record.date || "",
+      status: record.status || "",
+      notes: record.notes || ""
+    }));
+  }
+  if (modules.timetable) {
+    data.timetable = readSchoolRecords_("timetable").filter(record =>
+      String(record.className || "").trim().toLowerCase() === className &&
+      effectiveCampusId_(record) === campusId
+    ).map(record => ({
+      day: record.day || "", startTime: record.startTime || "", endTime: record.endTime || "",
+      subject: record.subject || "", teacherName: record.teacherName || "", room: record.room || ""
+    }));
+  }
+  if (modules.results) {
+    data.results = readSchoolRecords_("reportCard").filter(record =>
+      String(record.studentId || "").trim() === studentId &&
+      effectiveCampusId_(record) === campusId &&
+      (String(record.sentAt || "").trim() || String(record.status || "").toLowerCase() === "published")
+    ).map(record => ({
+      term: record.term || "", academicYear: record.academicYear || "",
+      overallGrade: record.overallGrade || "", subjectsAndResults: record.subjectsAndResults || "",
+      teacherComment: record.teacherComment || "", principalComment: record.principalComment || ""
+    }));
+  }
+  if (modules.assignments) {
+    data.assignments = readSchoolRecords_("studentAssignment").filter(record =>
+      String(record.className || "").trim().toLowerCase() === className &&
+      effectiveCampusId_(record) === campusId &&
+      String(record.status || "published").toLowerCase() === "published"
+    ).map(record => ({
+      id: record.id, title: record.title || "", subject: record.subject || "",
+      instructions: record.instructions || "", dueAt: record.dueAt || "",
+      attachmentUrl: record.attachmentUrl || "",
+      attachmentFileId: record.attachmentFileId || "",
+      attachmentFileName: record.attachmentFileName || ""
+    }));
+    if (modules.assignmentSubmissions) {
+      data.submissions = readSchoolRecords_("studentSubmission").filter(record =>
+        String(record.studentId || "").trim() === studentId &&
+        effectiveCampusId_(record) === campusId
+      ).map(record => ({
+        assignmentId: record.assignmentId || "", status: record.status || "",
+        submittedAt: record.submittedAt || "", text: record.text || "",
+        grade: record.grade || "", feedback: record.feedback || "",
+        attachmentFileId: record.attachmentFileId || "",
+        attachmentFileName: record.attachmentFileName || ""
+      }));
+    }
+    const submissionByAssignment = new Map(data.submissions.map(submission => [
+      String(submission.assignmentId || ""),
+      String(submission.status || "").toLowerCase()
+    ]));
+    const now = Date.now();
+    data.assignmentReminders = data.assignments.filter(assignment => {
+      const dueAt = new Date(assignment.dueAt || "").getTime();
+      const status = submissionByAssignment.get(String(assignment.id || "")) || "";
+      return Number.isFinite(dueAt) && dueAt > now && dueAt - now <= 24 * 60 * 60 * 1000 &&
+        !["submitted", "late", "under review", "graded"].includes(status);
+    }).map(assignment => ({
+      assignmentId: assignment.id,
+      title: assignment.title,
+      subject: assignment.subject,
+      dueAt: assignment.dueAt
+    }));
+  }
+  if (modules.learning) {
+    data.learningMaterials = readSchoolRecords_("learningMaterial").filter(record =>
+      String(record.className || "").trim().toLowerCase() === className &&
+      effectiveCampusId_(record) === campusId &&
+      String(record.status || "published").toLowerCase() === "published"
+    ).map(record => ({
+      title: record.title || "", subject: record.subject || "",
+      description: record.description || "", url: record.url || "",
+      attachmentFileId: record.attachmentFileId || "",
+      attachmentFileName: record.attachmentFileName || ""
+    }));
+  }
+  if (modules.announcements) {
+    const readIds = new Set(readRows_(MESSAGE_READS)
+      .filter(receipt => String(receipt.readerEmail || "").trim().toLowerCase() === String(account.email || "").trim().toLowerCase())
+      .map(receipt => String(receipt.messageId || "")));
+    data.announcements = getMessages_({ authUser: account }).messages
+      .filter(message => String(message.status || "sent").toLowerCase() !== "draft")
+      .map(message => ({ id: message.id || "", subject: message.subject || "School announcement", message: message.message || "", createdAt: message.createdAt || message.sentAt || "", read: readIds.has(String(message.id || "")) }));
+  }
+  if (modules.examinations || modules.results) {
+    const exams = cbtRows_(CBT_EXAMS_SHEET, CBT_EXAM_HEADERS).filter(exam =>
+      String(exam.className || "").trim().toLowerCase() === className &&
+      String(exam.campusId || DEFAULT_CAMPUS_ID) === campusId
+    );
+    const examById = new Map(exams.map(exam => [String(exam.id), exam]));
+    if (modules.examinations) data.examinations = exams.filter(exam =>
+      String(exam.status || "").toLowerCase() === "published" &&
+      String(exam.resultsReleased || "").toLowerCase() !== "true" &&
+      Number.isFinite(new Date(exam.closesAt || "").getTime()) &&
+      new Date(exam.closesAt).getTime() > Date.now()
+    ).map(exam => ({
+      id: exam.id, title: exam.title || "", subject: exam.subject || "",
+      opensAt: exam.opensAt || "", closesAt: exam.closesAt || "",
+      durationMinutes: exam.durationMinutes || ""
+    }));
+    if (modules.results) {
+      const releasedExamIds = new Set(exams
+        .filter(exam => String(exam.resultsReleased || "").toLowerCase() === "true")
+        .map(exam => String(exam.id)));
+      data.examResults = cbtRows_(CBT_ATTEMPT_SHEET, CBT_ATTEMPT_HEADERS).filter(attempt =>
+        String(attempt.studentId || "").trim() === studentId &&
+        releasedExamIds.has(String(attempt.examId))
+      ).map(attempt => {
+        const exam = examById.get(String(attempt.examId)) || {};
+        return {
+          title: exam.title || "Examination",
+          subject: exam.subject || "",
+          submittedAt: attempt.submittedAt || "",
+          score: attempt.score || 0,
+          maxScore: attempt.maxScore || 0
+        };
+      });
+    }
+  }
+  return { ok: true, settings: settings, data: data };
+}
+
+function studentPortalUploadFile_(upload, metadata) {
+  if (!upload || typeof upload !== "object" || Array.isArray(upload)) {
+    return { ok: false, error: "Choose a file to upload." };
+  }
+  const fileName = String(upload.fileName || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "").trim().slice(0, 120);
+  const mimeType = String(upload.mimeType || "").trim().toLowerCase();
+  const extension = fileName.split(".").pop().toLowerCase();
+  const allowedExtensions = STUDENT_PORTAL_FILE_MIME_EXTENSIONS[mimeType];
+  const base64 = String(upload.base64 || "");
+  if (!fileName || !allowedExtensions || !allowedExtensions.includes(extension) ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) ||
+      base64.length > Math.ceil(STUDENT_PORTAL_FILE_MAX_BYTES / 3) * 4) {
+    return { ok: false, error: "Upload a PDF, image, or supported document no larger than 5 MB." };
+  }
+  let bytes;
+  try {
+    bytes = Utilities.base64Decode(base64);
+  } catch (error) {
+    return { ok: false, error: "The selected file could not be decoded. Choose it again and retry." };
+  }
+  if (!bytes.length || bytes.length > STUDENT_PORTAL_FILE_MAX_BYTES) {
+    return { ok: false, error: "Files must be between 1 byte and 5 MB." };
+  }
+  const startsWith = prefix => prefix.every((byte, index) => (Number(bytes[index]) & 0xff) === byte);
+  const asciiPrefix = length => bytes.slice(0, length).map(byte => String.fromCharCode(Number(byte) & 0xff)).join("");
+  const signatures = {
+    "image/jpeg": startsWith([0xff, 0xd8, 0xff]),
+    "image/png": startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    "application/pdf": asciiPrefix(5) === "%PDF-",
+    "application/msword": startsWith([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": startsWith([0x50, 0x4b, 0x03, 0x04]),
+    "application/vnd.oasis.opendocument.text": startsWith([0x50, 0x4b, 0x03, 0x04]),
+    "application/rtf": asciiPrefix(5).toLowerCase().startsWith("{\\rtf"),
+    "text/plain": !bytes.slice(0, 1024).some(byte => (Number(byte) & 0xff) === 0),
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": startsWith([0x50, 0x4b, 0x03, 0x04]),
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": startsWith([0x50, 0x4b, 0x03, 0x04])
+  };
+  if (!signatures[mimeType]) return { ok: false, error: "The file content does not match its declared type." };
+  const blob = Utilities.newBlob(bytes, mimeType, fileName);
+  const file = DriveApp.createFile(blob);
+  file.setDescription(JSON.stringify({
+    app: "clasten-student-portal",
+    tenantId: normalizeSchoolCode_(metadata.tenantId),
+    ownerEmail: String(metadata.ownerEmail || "").trim().toLowerCase(),
+    purpose: String(metadata.purpose || ""),
+    className: String(metadata.className || "").trim(),
+    subject: String(metadata.subject || "").trim(),
+    studentId: String(metadata.studentId || "").trim(),
+    assignmentId: String(metadata.assignmentId || "").trim(),
+    campusId: String(metadata.campusId || DEFAULT_CAMPUS_ID)
+  }));
+  return {
+    ok: true,
+    fileId: file.getId(),
+    fileName: file.getName(),
+    mimeType: file.getMimeType(),
+    fileSize: bytes.length
+  };
+}
+
+function studentPortalUploadedContentFile_(fileId, actor, tenant, purpose, record) {
+  const id = String(fileId || "").trim();
+  if (!id) return null;
+  const file = DriveApp.getFileById(id);
+  let metadata;
+  try {
+    metadata = JSON.parse(file.getDescription() || "{}");
+  } catch (error) {
+    return null;
+  }
+  if (metadata.app !== "clasten-student-portal" ||
+      metadata.tenantId !== normalizeSchoolCode_(tenant && tenant.tenantId) ||
+      metadata.ownerEmail !== String(actor.email || "").trim().toLowerCase() ||
+      metadata.purpose !== purpose ||
+      String(metadata.className || "").trim().toLowerCase() !== String(record.className || "").trim().toLowerCase() ||
+      String(metadata.subject || "").trim().toLowerCase() !== String(record.subject || "").trim().toLowerCase() ||
+      String(metadata.campusId || DEFAULT_CAMPUS_ID) !== String(record.campusId || DEFAULT_CAMPUS_ID)) {
+    return null;
+  }
+  return {
+    attachmentFileId: id,
+    attachmentFileName: file.getName(),
+    attachmentMimeType: file.getMimeType(),
+    attachmentSize: file.getSize()
+  };
+}
+
+function uploadStudentPortalFile_(body) {
+  const actor = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  const role = String(actor.role || actor.type || "").toLowerCase();
+  const purpose = String(body.purpose || "");
+  const className = String(body.className || "").trim();
+  const subject = String(body.subject || "").trim();
+  const campusId = String(body.campusId || actor.campusId || DEFAULT_CAMPUS_ID);
+  if (!["studentAssignment", "learningMaterial"].includes(purpose) || !className || !subject) {
+    return { ok: false, error: "Choose a valid class, subject, and learning-content type." };
+  }
+  if (role !== "admin" && role !== "employee") {
+    return { ok: false, error: "Only an administrator or assigned teacher can upload class materials." };
+  }
+  if (role === "employee") {
+    const employee = readSchoolRecords_("employee").find(item =>
+      String(item.email || "").trim().toLowerCase() === String(actor.email || "").trim().toLowerCase()
+    );
+    const assignedSubjects = String(employee && employee.subjects || "").split(/[,;\n]/).map(value => value.trim().toLowerCase()).filter(Boolean);
+    if (!employee || !String(employee.role || actor.jobRole || "").toLowerCase().includes("teacher") ||
+        String(employee.className || "").trim().toLowerCase() !== className.toLowerCase() ||
+        effectiveCampusId_(employee) !== campusId ||
+        assignedSubjects.length && !assignedSubjects.includes(subject.toLowerCase())) {
+      return { ok: false, error: "You are not authorized to upload materials for this class and subject." };
+    }
+  } else if (!isSchoolOwnerAdmin_(actor, tenant) && String(actor.campusId || "") !== campusId) {
+    return { ok: false, error: "You are not authorized to upload materials for another campus." };
+  }
+  const upload = studentPortalUploadFile_(body.file, {
+    tenantId: tenant.tenantId,
+    ownerEmail: actor.email,
+    purpose: purpose,
+    className: className,
+    subject: subject,
+    campusId: campusId
+  });
+  if (!upload.ok) return upload;
+  return { ok: true, file: upload };
+}
+
+function downloadStudentPortalFile_(body) {
+  const actor = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  const fileId = String(body.fileId || "").trim();
+  if (!fileId) return { ok: false, error: "The requested file is unavailable." };
+  const role = String(actor.role || actor.type || "").toLowerCase();
+  const assignments = readSchoolRecords_("studentAssignment");
+  const materials = readSchoolRecords_("learningMaterial");
+  const submissions = readSchoolRecords_("studentSubmission");
+  const students = readSchoolRecords_("student");
+  const canReadClassContent = (record, module) => {
+    if (role === "student") {
+      const eligibility = studentPortalEligibility_(actor, tenant);
+      return eligibility.ok && eligibility.settings.modules[module] &&
+        String(eligibility.student.className || "").trim().toLowerCase() === String(record.className || "").trim().toLowerCase() &&
+        effectiveCampusId_(eligibility.student) === effectiveCampusId_(record);
+    }
+    if (role === "parent") {
+      const settings = studentPortalSettings_(tenant.tenantId);
+      const linkedIds = linkedStudentIdsForParent_(actor, students);
+      return module === "assignments" && settings.enabled && settings.modules.assignments && settings.modules.assignmentSubmissions &&
+        students.some(student => linkedIds.has(String(student.studentId || "").trim()) &&
+          String(student.className || "").trim().toLowerCase() === String(record.className || "").trim().toLowerCase() &&
+          effectiveCampusId_(student) === effectiveCampusId_(record));
+    }
+    if (role === "admin") {
+      return isSchoolOwnerAdmin_(actor, tenant) || effectiveCampusId_(record) === String(actor.campusId || "");
+    }
+    if (role === "employee") {
+      const employee = readSchoolRecords_("employee").find(item =>
+        String(item.email || "").trim().toLowerCase() === String(actor.email || "").trim().toLowerCase()
+      );
+      const assignedSubjects = String(employee && employee.subjects || "").split(/[,;\n]/).map(value => value.trim().toLowerCase()).filter(Boolean);
+      return Boolean(employee && employeeHasPermission_(employee, "grades") &&
+        String(employee.className || "").trim().toLowerCase() === String(record.className || "").trim().toLowerCase() &&
+        effectiveCampusId_(employee) === effectiveCampusId_(record) &&
+        (!assignedSubjects.length || assignedSubjects.includes(String(record.subject || "").trim().toLowerCase())));
+    }
+    return false;
+  };
+  const contentRecord = assignments.concat(materials).find(record =>
+    String(record.attachmentFileId || "") === fileId &&
+    String(record.status || "published").toLowerCase() === "published" &&
+    canReadClassContent(record, assignments.includes(record) ? "assignments" : "learning")
+  );
+  const submission = submissions.find(record => String(record.attachmentFileId || "") === fileId);
+  let canReadSubmission = false;
+  if (submission) {
+    const student = students.find(item => String(item.studentId || "").trim() === String(submission.studentId || "").trim());
+    const assignment = assignments.find(item => String(item.id || "") === String(submission.assignmentId || ""));
+    const submissionMatchesAssignment = Boolean(student && assignment &&
+      String(assignment.status || "published").toLowerCase() === "published" &&
+      String(student.className || "").trim().toLowerCase() === String(assignment.className || "").trim().toLowerCase() &&
+      effectiveCampusId_(student) === effectiveCampusId_(assignment) &&
+      effectiveCampusId_(student) === effectiveCampusId_(submission));
+    if (role === "student") {
+      const eligibility = studentPortalEligibility_(actor, tenant);
+      canReadSubmission = Boolean(submissionMatchesAssignment && eligibility.ok && eligibility.settings.modules.assignments &&
+        eligibility.settings.modules.assignmentSubmissions &&
+        String(eligibility.student.studentId || "").trim() === String(submission.studentId || "").trim());
+    } else if (role === "parent") {
+      const settings = studentPortalSettings_(tenant.tenantId);
+      canReadSubmission = Boolean(submissionMatchesAssignment && settings.enabled && settings.modules.assignments && settings.modules.assignmentSubmissions &&
+        linkedStudentIdsForParent_(actor, students).has(String(submission.studentId || "").trim()));
+    } else if (role === "admin") {
+      canReadSubmission = Boolean(submissionMatchesAssignment && (isSchoolOwnerAdmin_(actor, tenant) ||
+        student && effectiveCampusId_(student) === String(actor.campusId || "")));
+    } else if (role === "employee") {
+      const employee = readSchoolRecords_("employee").find(item =>
+        String(item.email || "").trim().toLowerCase() === String(actor.email || "").trim().toLowerCase()
+      );
+      const assignedSubjects = String(employee && employee.subjects || "").split(/[,;\n]/).map(value => value.trim().toLowerCase()).filter(Boolean);
+      canReadSubmission = Boolean(submissionMatchesAssignment && employee && employeeHasPermission_(employee, "grades") &&
+        assignment && String(employee.className || "").trim().toLowerCase() === String(assignment.className || "").trim().toLowerCase() &&
+        effectiveCampusId_(employee) === effectiveCampusId_(assignment) &&
+        (!assignedSubjects.length || assignedSubjects.includes(String(assignment.subject || "").trim().toLowerCase())));
+    }
+  }
+  if (!contentRecord && !canReadSubmission) {
+    return { ok: false, error: "You are not authorized to access this file." };
+  }
+  const file = DriveApp.getFileById(fileId);
+  let metadata;
+  try {
+    metadata = JSON.parse(file.getDescription() || "{}");
+  } catch (error) {
+    return { ok: false, error: "The requested file is not a valid school portal upload." };
+  }
+  if (metadata.app !== "clasten-student-portal" ||
+      metadata.tenantId !== normalizeSchoolCode_(tenant.tenantId) ||
+      metadata.purpose !== (contentRecord ? (assignments.includes(contentRecord) ? "studentAssignment" : "learningMaterial") : "studentSubmission") ||
+      contentRecord && (
+        String(metadata.className || "").trim().toLowerCase() !== String(contentRecord.className || "").trim().toLowerCase() ||
+        String(metadata.subject || "").trim().toLowerCase() !== String(contentRecord.subject || "").trim().toLowerCase() ||
+        String(metadata.campusId || DEFAULT_CAMPUS_ID) !== effectiveCampusId_(contentRecord)
+      ) ||
+      submission && (
+        String(metadata.studentId || "").trim() !== String(submission.studentId || "").trim() ||
+        String(metadata.assignmentId || "") !== String(submission.assignmentId || "") ||
+        String(metadata.campusId || DEFAULT_CAMPUS_ID) !== effectiveCampusId_(submission)
+      )) {
+    return { ok: false, error: "The requested file is not available in this school." };
+  }
+  return {
+    ok: true,
+    fileName: file.getName(),
+    mimeType: file.getMimeType(),
+    base64: Utilities.base64Encode(file.getBlob().getBytes())
+  };
+}
+
+function submitStudentAssignment_(body) {
+  const account = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  if (String(account.role || account.type || "").toLowerCase() !== "student") {
+    return { ok: false, error: "Only a student can submit an assignment." };
+  }
+  const eligibility = studentPortalEligibility_(account, tenant);
+  if (!eligibility.ok) return eligibility;
+  if (!eligibility.settings.modules.assignments || !eligibility.settings.modules.assignmentSubmissions) {
+    return { ok: false, error: "Online assignment submissions are disabled by your school." };
+  }
+  const assignmentId = String(body.assignmentId || "").trim();
+  const text = String(body.text || "").trim();
+  if (!assignmentId || text.length > 5000 || !text && !body.file) {
+    return { ok: false, error: "Enter a response or attach a supported file. Text responses are limited to 5,000 characters." };
+  }
+  const student = eligibility.student;
+  const assignment = readSchoolRecords_("studentAssignment").find(record =>
+    String(record.id || "") === assignmentId &&
+    String(record.status || "published").toLowerCase() === "published" &&
+    String(record.className || "").trim().toLowerCase() === String(student.className || "").trim().toLowerCase() &&
+    effectiveCampusId_(record) === effectiveCampusId_(student)
+  );
+  if (!assignment) return { ok: false, error: "This assignment is not available to your class." };
+  const id = `${String(student.studentId)}_${assignmentId}`;
+  const existing = readSchoolRecords_("studentSubmission").find(record => String(record.id || "") === id);
+  if (existing && ["under review", "graded"].includes(String(existing.status || "").toLowerCase())) {
+    return { ok: false, error: "This submission can no longer be changed. Contact your teacher if you need help." };
+  }
+  let uploadedFile = null;
+  if (body.file) {
+    uploadedFile = studentPortalUploadFile_(body.file, {
+      tenantId: tenant.tenantId,
+      ownerEmail: account.email,
+      purpose: "studentSubmission",
+      className: assignment.className,
+      subject: assignment.subject,
+      studentId: student.studentId,
+      assignmentId: assignmentId,
+      campusId: effectiveCampusId_(student)
+    });
+    if (!uploadedFile.ok) return uploadedFile;
+  }
+  const dueAt = new Date(assignment.dueAt || "").getTime();
+  const status = Number.isFinite(dueAt) && Date.now() > dueAt ? "Late" : "Submitted";
+  const record = {
+    id: id,
+    studentId: student.studentId,
+    studentName: `${student.firstName || ""} ${student.lastName || ""}`.trim(),
+    className: student.className || "",
+    campusId: effectiveCampusId_(student),
+    assignmentId: assignmentId,
+    text: text,
+    status: status,
+    submittedAt: new Date().toISOString(),
+    grade: "",
+    feedback: "",
+    attachmentFileId: uploadedFile && uploadedFile.fileId || existing && existing.attachmentFileId || "",
+    attachmentFileName: uploadedFile && uploadedFile.fileName || existing && existing.attachmentFileName || "",
+    attachmentMimeType: uploadedFile && uploadedFile.mimeType || existing && existing.attachmentMimeType || "",
+    attachmentSize: uploadedFile && uploadedFile.fileSize || existing && existing.attachmentSize || 0
+  };
+  writeSchoolRecord_("studentSubmission", record);
+  if (uploadedFile && existing && existing.attachmentFileId && existing.attachmentFileId !== uploadedFile.fileId) {
+    try {
+      DriveApp.getFileById(String(existing.attachmentFileId)).setTrashed(true);
+    } catch (error) {
+      console.error(`Updated submission ${id}, but its prior attachment could not be removed: ${error.message}`);
+    }
+  }
+  return {
+    ok: true,
+    submission: {
+      assignmentId: assignmentId,
+      status: status,
+      submittedAt: record.submittedAt,
+      attachmentFileName: record.attachmentFileName
+    }
+  };
+}
+
+function gradeStudentSubmission_(body) {
+  const actor = body.authUser || {};
+  const role = String(actor.role || actor.type || "").toLowerCase();
+  if (role !== "admin" && role !== "employee") {
+    return { ok: false, error: "Only an administrator or authorized teacher can grade submissions." };
+  }
+  const assignmentId = String(body.assignmentId || "").trim();
+  const studentId = String(body.studentId || "").trim();
+  const grade = String(body.grade || "").trim().slice(0, 40);
+  const feedback = String(body.feedback || "").trim().slice(0, 2000);
+  if (!assignmentId || !studentId || !grade) {
+    return { ok: false, error: "Select a submission and enter a grade." };
+  }
+  const assignment = readSchoolRecords_("studentAssignment").find(record => String(record.id || "") === assignmentId);
+  const submissionId = `${studentId}_${assignmentId}`;
+  const submission = readSchoolRecords_("studentSubmission").find(record => String(record.id || "") === submissionId);
+  if (!assignment || !submission) return { ok: false, error: "This submission is no longer available." };
+  const tenant = body.schoolTenant || {};
+  if (role === "admin" && !isSchoolOwnerAdmin_(actor, tenant) &&
+      effectiveCampusId_(assignment) !== String(body.campusId || actor.campusId || "")) {
+    return { ok: false, error: "You are not authorized to grade submissions for another campus." };
+  }
+  if (role === "employee") {
+    const employee = readSchoolRecords_("employee").find(record =>
+      String(record.email || "").trim().toLowerCase() === String(actor.email || "").trim().toLowerCase()
+    );
+    if (!employee || !employeeHasPermission_(employee, "grades") ||
+        String(employee.className || "").trim().toLowerCase() !== String(assignment.className || "").trim().toLowerCase() ||
+        effectiveCampusId_(employee) !== effectiveCampusId_(assignment)) {
+      return { ok: false, error: "You are not authorized to grade this class's submissions." };
+    }
+    const assignedSubjects = String(employee.subjects || "").split(/[,;\n]/).map(value => value.trim().toLowerCase()).filter(Boolean);
+    if (assignedSubjects.length && !assignedSubjects.includes(String(assignment.subject || "").trim().toLowerCase())) {
+      return { ok: false, error: "You are not authorized to grade this subject's submissions." };
+    }
+  }
+  submission.grade = grade;
+  submission.feedback = feedback;
+  submission.status = "Graded";
+  submission.gradedAt = new Date().toISOString();
+  submission.gradedByEmail = String(actor.email || "");
+  writeSchoolRecord_("studentSubmission", submission);
+  return { ok: true, status: submission.status };
+}
+
+function markStudentSubmissionReview_(body) {
+  const actor = body.authUser || {};
+  const role = String(actor.role || actor.type || "").toLowerCase();
+  if (role !== "admin" && role !== "employee") {
+    return { ok: false, error: "Only an administrator or authorized teacher can review submissions." };
+  }
+  const assignmentId = String(body.assignmentId || "").trim();
+  const studentId = String(body.studentId || "").trim();
+  const assignment = readSchoolRecords_("studentAssignment").find(record => String(record.id || "") === assignmentId);
+  const submissionId = `${studentId}_${assignmentId}`;
+  const submission = readSchoolRecords_("studentSubmission").find(record => String(record.id || "") === submissionId);
+  if (!assignment || !submission) return { ok: false, error: "This submission is no longer available." };
+  if (role === "admin" && !isSchoolOwnerAdmin_(actor, body.schoolTenant || {}) &&
+      effectiveCampusId_(assignment) !== String(body.campusId || actor.campusId || "")) {
+    return { ok: false, error: "You are not authorized to review submissions for another campus." };
+  }
+  if (role === "employee") {
+    const employee = readSchoolRecords_("employee").find(record =>
+      String(record.email || "").trim().toLowerCase() === String(actor.email || "").trim().toLowerCase()
+    );
+    if (!employee || !employeeHasPermission_(employee, "grades") ||
+        String(employee.className || "").trim().toLowerCase() !== String(assignment.className || "").trim().toLowerCase() ||
+        effectiveCampusId_(employee) !== effectiveCampusId_(assignment)) {
+      return { ok: false, error: "You are not authorized to review this class's submissions." };
+    }
+    const assignedSubjects = String(employee.subjects || "").split(/[,;\n]/).map(value => value.trim().toLowerCase()).filter(Boolean);
+    if (assignedSubjects.length && !assignedSubjects.includes(String(assignment.subject || "").trim().toLowerCase())) {
+      return { ok: false, error: "You are not authorized to review this subject's submissions." };
+    }
+  }
+  if (!["submitted", "late"].includes(String(submission.status || "").toLowerCase())) {
+    return { ok: false, error: "Only new submissions can be marked under review." };
+  }
+  submission.status = "Under Review";
+  submission.reviewedAt = new Date().toISOString();
+  submission.reviewedByEmail = String(actor.email || "");
+  writeSchoolRecord_("studentSubmission", submission);
+  return { ok: true, status: submission.status };
+}
+
 function saveUser_(body) {
   const actor = body.authUser;
   if (!actor || String(actor.role || "").toLowerCase() !== "admin") {
@@ -7655,8 +8691,8 @@ function saveUser_(body) {
   const isAccountUpdate = Boolean(String(body.previousEmail || "").trim());
   const password = String(user.password || "");
   const requestedRole = String(user.role || user.type || "employee").toLowerCase();
-  if (!["employee", "parent"].includes(requestedRole)) {
-    return { ok: false, error: "Only employee and parent accounts can be managed through this action." };
+  if (!["employee", "parent", "student"].includes(requestedRole)) {
+    return { ok: false, error: "Only employee, parent, and student accounts can be managed through this action." };
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, error: "Enter a valid email address." };
@@ -7665,7 +8701,22 @@ function saveUser_(body) {
     return { ok: false, error: "Employees must set their own password using a school invitation link." };
   }
   if (password && password.length < 12) {
-    return { ok: false, error: "New employee and parent passwords must be at least 12 characters." };
+    return { ok: false, error: "New account passwords must be at least 12 characters." };
+  }
+  const linkedStudentId = String(user.studentId || "").trim();
+  let linkedStudentRecord = null;
+  if (requestedRole === "student") {
+    if (!linkedStudentId) return { ok: false, error: "Select the student record to link to this account." };
+    linkedStudentRecord = readSchoolRecords_("student").find(record =>
+      String(record.studentId || "").trim().toLowerCase() === linkedStudentId.toLowerCase() &&
+      isActiveStudent_(record)
+    );
+    if (!linkedStudentRecord) return { ok: false, error: "The linked student record is unavailable or inactive." };
+    const portalAccountActive = String(user.studentPortalActive).toLowerCase() !== "false";
+    const eligibility = studentPortalEligibility_({
+      studentId: linkedStudentId, studentPortalActive: portalAccountActive ? "true" : "false"
+    }, body.schoolTenant);
+    if (portalAccountActive && !eligibility.ok) return eligibility;
   }
   const allUsers = values.slice(1).map(row =>
     Object.fromEntries(headers.map((header, index) => [header, row[index]]))
@@ -7681,10 +8732,28 @@ function saveUser_(body) {
     String(row.email || "").toLowerCase().trim() === email ||
     String(row.email || "").toLowerCase().trim() === previousEmail
   );
+  if (requestedRole === "student") {
+    if (existingUser && String(existingUser.role || existingUser.type || "").toLowerCase() !== "student") {
+      return { ok: false, error: "This email already belongs to a non-student account. Use a separate student email address." };
+    }
+    const linkedAccount = allUsers.find(row =>
+      String(row.role || row.type || "").toLowerCase() === "student" &&
+      String(row.studentId || "").trim().toLowerCase() === linkedStudentId.toLowerCase() &&
+      String(row.email || "").trim().toLowerCase() !== email
+    );
+    if (linkedAccount) return { ok: false, error: "This student already has an account. Update it using the current account email." };
+  }
   if (!password && !existingUser) {
     return { ok: false, error: "A password of at least 12 characters is required for a new account." };
   }
   const salt = password ? Utilities.getUuid() : existingUser.passwordSalt;
+  const accountAccessChanged = Boolean(existingUser) && (
+    String(existingUser.role || existingUser.type || "").toLowerCase() !== requestedRole ||
+    requestedRole === "student" && (
+      String(existingUser.studentId || "").trim() !== linkedStudentId ||
+      String(existingUser.studentPortalActive || "").toLowerCase() !== String(user.studentPortalActive).toLowerCase()
+    )
+  );
   const rowValues = {
     id: existingUser && existingUser.id || user.id || email,
     name: user.name,
@@ -7692,14 +8761,21 @@ function saveUser_(body) {
     password: "",
     passwordHash: password ? hashPassword_(password, salt) : existingUser.passwordHash,
     passwordSalt: salt,
-    sessionVersion: (Number(existingUser && existingUser.sessionVersion) || 0) + (password && existingUser ? 1 : 0),
+    sessionVersion: (Number(existingUser && existingUser.sessionVersion) || 0) +
+      (existingUser && (password || accountAccessChanged) ? 1 : 0),
     role: user.role || "employee",
     type: user.type || user.role || "employee",
     jobRole: user.jobRole || "",
     department: user.department || "",
     className: user.className || "",
-    campusId: user.campusId || existingUser && existingUser.campusId || "",
+    campusId: requestedRole === "student"
+      ? effectiveCampusId_(linkedStudentRecord)
+      : user.campusId || existingUser && existingUser.campusId || "",
     childStudentId: user.childStudentId || "",
+    studentId: requestedRole === "student" ? linkedStudentId : "",
+    studentPortalActive: requestedRole === "student"
+      ? String(user.studentPortalActive).toLowerCase() !== "false"
+      : existingUser && existingUser.studentPortalActive || "",
     profilePicture: user.profilePicture || existingUser && existingUser.profilePicture || "",
     phone: user.phone || existingUser && existingUser.phone || "",
     phoneCountry: user.phoneCountry || existingUser && existingUser.phoneCountry || "",
@@ -7753,25 +8829,36 @@ function updateProfile_(body) {
     return { ok: false, error: "Only the main school administrator can change school-wide profile and branding settings." };
   }
   if (picture && !hasPicture) return { ok: false, error: "The profile image must be a JPG or PNG image under 45,000 characters." };
+  if (role === "student" && (hasPicture || hasProfileDetails)) {
+    const eligibility = studentPortalEligibility_(actor, tenant);
+    if (!eligibility.ok) return eligibility;
+    if (!eligibility.settings.modules.profile) {
+      return { ok: false, error: "Student profile editing is disabled by your school." };
+    }
+  }
   if (portalLogo && (!/^data:image\/(?:jpeg|png);base64,/i.test(portalLogo) || portalLogo.length > 45000)) {
     return { ok: false, error: "The school portal logo must be a JPG or PNG image under 45,000 characters." };
   }
   let profileDetails = null;
   let profileRecordType = "";
   if (hasProfileDetails) {
-    if (!["parent", "employee"].includes(role)) {
-      return { ok: false, error: "Only parents and employees can edit contact details from their profile." };
-    }
     const input = body.profileDetails;
-    const name = String(input.name || "").trim();
     const phone = String(input.phone || "").trim();
     const phoneCountry = String(input.phoneCountry || "").trim().toUpperCase();
     const address = String(input.address || "").trim();
-    if (!name || name.length > 150) return { ok: false, error: "Enter your full name (up to 150 characters)." };
     if (phone.length > 40) return { ok: false, error: "Phone number must be 40 characters or fewer." };
     if (phoneCountry && !/^[A-Z]{2}$/.test(phoneCountry)) return { ok: false, error: "Choose a valid phone country code." };
     if (address.length > 500) return { ok: false, error: "Address must be 500 characters or fewer." };
-    profileDetails = { name, phone, phoneCountry, address };
+    if (role === "student") {
+      profileDetails = { phone, phoneCountry, address };
+      profileRecordType = "student";
+    } else if (["parent", "employee"].includes(role)) {
+      const name = String(input.name || "").trim();
+      if (!name || name.length > 150) return { ok: false, error: "Enter your full name (up to 150 characters)." };
+      profileDetails = { name, phone, phoneCountry, address };
+    } else {
+      return { ok: false, error: "This account cannot edit personal contact details." };
+    }
     if (role === "parent") {
       const relationship = String(input.relationship || "").trim();
       const occupation = String(input.occupation || "").trim();
@@ -7791,11 +8878,20 @@ function updateProfile_(body) {
     return { ok: false, error: "The portal background must be a JPG or PNG image under 45,000 characters." };
   }
 
+  let studentProfileRecord = null;
+  if (role === "student" && (hasPicture || profileDetails)) {
+    const linked = readSchoolRecords_("student").filter(record =>
+      String(record.studentId || "").trim().toLowerCase() === String(actor.studentId || "").trim().toLowerCase() &&
+      isActiveStudent_(record)
+    );
+    if (linked.length !== 1) return { ok: false, error: "Your linked student profile could not be verified. Contact your school administrator." };
+    studentProfileRecord = linked[0];
+  }
   let updatedProfile = null;
   if (hasPicture || profileDetails) {
     const profileHeaders = [
       "id", "name", "email", "password", "passwordHash", "passwordSalt", "role", "type",
-      "jobRole", "department", "className", "childStudentId", "profilePicture",
+      "jobRole", "department", "className", "childStudentId", "studentId", "profilePicture",
       "phone", "phoneCountry", "address", "relationship", "occupation"
     ];
     const sheet = ensureHeaders_(USERS, profileHeaders);
@@ -7813,10 +8909,15 @@ function updateProfile_(body) {
 
     let profileRecord = null;
     if (profileDetails) {
-      profileRecord = readSchoolRecords_(profileRecordType).find(record =>
-        String(record.email || "").trim().toLowerCase() === String(actor.email || "").trim().toLowerCase()
-      );
-      if (!profileRecord) return { ok: false, error: "Your school profile could not be found. Contact your school administrator." };
+      const records = readSchoolRecords_(profileRecordType);
+      if (role === "student") {
+        profileRecord = studentProfileRecord;
+      } else {
+        profileRecord = records.find(record =>
+          String(record.email || "").trim().toLowerCase() === String(actor.email || "").trim().toLowerCase()
+        );
+        if (!profileRecord) return { ok: false, error: "Your school profile could not be found. Contact your school administrator." };
+      }
     }
 
     if (hasPicture) sheet.getRange(rowIndex + 1, headers.indexOf("profilePicture") + 1).setValue(picture);
@@ -7824,6 +8925,9 @@ function updateProfile_(body) {
       Object.keys(profileDetails).forEach(field => sheet.getRange(rowIndex + 1, headers.indexOf(field) + 1).setValue(profileDetails[field]));
       writeSchoolRecord_(profileRecordType, { ...profileRecord, ...profileDetails, updatedAt: new Date().toISOString() });
       updatedProfile = profileDetails;
+    }
+    if (hasPicture && role === "student") {
+      writeSchoolRecord_("student", { ...studentProfileRecord, profilePicture: picture, updatedAt: new Date().toISOString() });
     }
   }
 
@@ -8378,7 +9482,8 @@ function announcementRecipients_(audience, recipient) {
   const accountRole = account => String(account.role || account.type || "").toLowerCase();
 
   if (audience === "Everyone") {
-    accounts.filter(account => ["admin", "employee", "parent"].includes(accountRole(account)))
+    accounts.filter(account => ["admin", "employee", "parent", "student"].includes(accountRole(account)) &&
+      (accountRole(account) !== "student" || String(account.studentPortalActive || "").toLowerCase() !== "false"))
       .forEach(account => addRecipient(account.email, account.name));
     ["employee", "parent"].forEach(type => {
       readSchoolRecords_(type).forEach(record => addRecipient(record.email, record.name));
@@ -8400,6 +9505,17 @@ function announcementRecipients_(audience, recipient) {
     if (student) {
       parentContactsForStudent_(student, readSchoolRecords_("parent"))
         .forEach(parent => addRecipient(parent.email, parent.name));
+    }
+  } else if (audience === "Specific class") {
+    const className = String(recipient || "").trim().toLowerCase();
+    if (className) {
+      const studentIds = new Set(readSchoolRecords_("student")
+        .filter(student => String(student.className || "").trim().toLowerCase() === className && isActiveStudent_(student))
+        .map(student => String(student.studentId || "").trim()));
+      accounts.filter(account => accountRole(account) === "student" &&
+        studentIds.has(String(account.studentId || "").trim()) &&
+        String(account.studentPortalActive || "").toLowerCase() !== "false")
+        .forEach(account => addRecipient(account.email, account.name));
     }
   }
 
@@ -8454,6 +9570,9 @@ function saveAnnouncement_(body) {
   }
 
   const audience = String(body.audience || "Everyone");
+  if (!["Everyone", "Specific student", "Specific parent or guardian", "Specific employee", "Specific class"].includes(audience)) {
+    return { ok: false, error: "Choose a valid announcement audience." };
+  }
   const schoolName = body.schoolTenant && body.schoolTenant.schoolName || sender.schoolName || "School";
   const sheet = ensureHeaders_(MESSAGES, messageSheetHeaders_());
   const allowedViews = ["dashboard", "inbox", "attendance", "timetable", "fees", "parentFees", "parentReportCards"];
@@ -8714,19 +9833,27 @@ function getMessages_(body) {
   const linkedStudentIds = role === "parent"
     ? linkedStudentIdsForParent_(user, readSchoolRecords_("student"))
     : new Set();
+  const studentClassName = role === "student"
+    ? String(readSchoolRecords_("student").find(record =>
+      String(record.studentId || "").trim().toLowerCase() === String(user.studentId || "").trim().toLowerCase()
+    )?.className || "").trim().toLowerCase()
+    : "";
 
   const messages = rows.filter(message =>
     String(message.status || "sent").toLowerCase() !== "draft" ||
       isAdmin && String(message.sentByEmail || "").trim().toLowerCase() === email
   ).filter(message =>
     message.audience === "Everyone" ||
+    (role === "student" && studentClassName &&
+      String(message.audience || "") === "Specific class" &&
+      String(message.recipient || "").trim().toLowerCase() === studentClassName) ||
     (role === "parent" && String(message.audience || "") === "Specific student" &&
       linkedStudentIds.has(String(message.recipient || "").trim())) ||
     String(message.recipient).toLowerCase() === email ||
     String(message.recipient) === String(user.id || "") ||
     String(message.sentByEmail || "").trim().toLowerCase() === email ||
     isAdmin && Boolean(message.sentByEmail) &&
-      ["Everyone", "Specific", "Specific employee", "Specific parent or guardian", "Specific student"].includes(String(message.audience || ""))
+      ["Everyone", "Specific", "Specific employee", "Specific parent or guardian", "Specific student", "Specific class"].includes(String(message.audience || ""))
   );
   if (messages.some(message => !message.sentByRole && message.sentByEmail)) {
     const authorRoles = new Map(readRows_(USERS).map(account => [
@@ -8761,8 +9888,8 @@ function getMessages_(body) {
 function markMessagesRead_(body) {
   const user = body.authUser || {};
   const readerType = String(user.role || user.type || "").toLowerCase();
-  if (!["employee", "parent"].includes(readerType)) {
-    return { ok: false, error: "Only employees and parents can mark received messages as opened." };
+  if (!["employee", "parent", "student"].includes(readerType)) {
+    return { ok: false, error: "Only a signed-in school member can mark received messages as opened." };
   }
 
   const messageIds = Array.isArray(body.messageIds)
@@ -10021,7 +11148,12 @@ function schoolPortalUrl_(schoolSlug, publicUrl) {
     publicUrl || ""
   ).trim();
   const safeBaseUrl = approvedPaymentReturnUrl_(candidateBaseUrl).replace(/\/+$/, "");
-  return `${safeBaseUrl}/${encodeURIComponent(String(schoolSlug || ""))}`;
+  const slug = encodeURIComponent(String(schoolSlug || ""));
+  if (/^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(safeBaseUrl)) {
+    const appUrl = safeBaseUrl.replace(/\/index\.html$/i, "");
+    return `${appUrl}/index.html?school=${slug}`;
+  }
+  return `${safeBaseUrl}/${slug}`;
 }
 
 function verifySignup_(body) {
@@ -10521,9 +11653,17 @@ function startSubscription_(body, tenantId) {
 
 function approvedPaymentReturnUrl_(value) {
   const candidate = String(value || "").trim();
+  const localMatch = candidate.match(/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::(\d{1,5}))?(\/[^?#]*)?(?:[?#].*)?$/i);
+  if (localMatch) {
+    const port = localMatch[2] ? Number(localMatch[2]) : null;
+    if (port !== null && (port < 1 || port > 65535)) {
+      throw new Error("The local payment return address has an invalid port.");
+    }
+    return `http://${localMatch[1].toLowerCase()}${port ? `:${port}` : ""}${localMatch[3] || ""}`;
+  }
   const match = candidate.match(/^(https:\/\/[^/?#]+)(\/[^?#]*)?(?:[?#].*)?$/i);
   if (!match || /@/.test(match[1])) {
-    throw new Error("The payment return address must use an approved HTTPS school website.");
+    throw new Error("The payment return address must use an approved HTTPS school website or a local loopback address.");
   }
   const configuredOrigins = String(
     PropertiesService.getScriptProperties().getProperty("APPROVED_PAYMENT_RETURN_ORIGINS") || ""
