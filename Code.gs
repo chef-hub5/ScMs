@@ -17,6 +17,195 @@ const CBT_ATTEMPTS_SHEET = "CBT Attempts";
 const CBT_ATTEMPT_SHEET = CBT_ATTEMPTS_SHEET;
 const CBT_QUESTION_BANK_SHEET = "CBT Question Bank";
 const ID_CARDS_SHEET = "ID Cards";
+const MODULE_SETTINGS_SHEET = "Module Settings";
+const OPTIONAL_MODULES = {
+  library: {
+    label: "Library Management",
+    description: "Catalogue books and digital resources, manage members, loans, returns, reservations, overdue tracking, and fines.",
+    features: ["Book catalogue and classification", "Borrowing, returns, reservations, and overdue tracking", "Digital resources and student fines"]
+  },
+  transport: {
+    label: "Transport Management",
+    description: "Manage vehicles, drivers, routes, stops, student allocations, maintenance, and transport fees.",
+    features: ["Vehicles, drivers, routes, and stops", "Student allocations and transport charges", "Maintenance and bus attendance"]
+  },
+  health: {
+    label: "Health & Clinic",
+    description: "Store confidential medical records, clinic visits, incidents, emergency contacts, and medication administration.",
+    features: ["Student and staff health records", "Clinic visits, first aid, incidents, and medication", "Restricted access to authorized personnel"]
+  },
+  hostel: {
+    label: "Hostel Management",
+    description: "Manage hostel buildings, rooms, beds, boarding allocations, attendance, inspections, complaints, and fees.",
+    features: ["Buildings, rooms, and bed allocations", "Boarding attendance and inspections", "Complaints, maintenance, and hostel charges"]
+  },
+  payroll: {
+    label: "Payroll & Finance",
+    description: "Manage salary structures, payroll runs, deductions, allowances, transactions, budgets, and approvals.",
+    features: ["Employee salaries, allowances, and payslips", "Income, expenditure, transactions, and budgets", "Approval status and financial reporting"]
+  },
+  activities: {
+    label: "Events & Activities",
+    description: "Plan events, excursions, sports, clubs, competitions, registration, participation, attendance, and consent.",
+    features: ["Events, excursions, sports, clubs, and competitions", "Registration and attendance tracking", "Parental consent for excursions"]
+  }
+};
+const MODULE_RECORD_TYPES = {
+  library: ["libraryBook", "libraryMember", "libraryLoan", "libraryReservation", "libraryResource"],
+  transport: ["transportVehicle", "transportRoute", "transportAllocation", "transportMaintenance", "transportAttendance"],
+  health: ["healthRecord", "clinicVisit", "medicalIncident", "medicationRecord"],
+  hostel: ["hostelBuilding", "hostelRoom", "hostelAllocation", "hostelAttendance", "hostelInspection", "hostelComplaint"],
+  payroll: ["payrollSalary", "payrollRun", "payrollTransaction", "budget"],
+  activities: ["schoolActivity", "activityParticipation"]
+};
+const MODULE_RECORD_SHEETS = {
+  libraryBook: "Library Books", libraryMember: "Library Members", libraryLoan: "Library Loans",
+  libraryReservation: "Library Reservations", libraryResource: "Digital Library",
+  transportVehicle: "Transport Vehicles", transportRoute: "Transport Routes",
+  transportAllocation: "Transport Allocations", transportMaintenance: "Vehicle Maintenance",
+  transportAttendance: "Bus Attendance", healthRecord: "Medical Records", clinicVisit: "Clinic Visits",
+  medicalIncident: "Medical Incidents", medicationRecord: "Medication Records",
+  hostelBuilding: "Hostel Buildings", hostelRoom: "Hostel Rooms", hostelAllocation: "Hostel Allocations",
+  hostelAttendance: "Hostel Attendance", hostelInspection: "Room Inspections", hostelComplaint: "Hostel Complaints",
+  payrollSalary: "Salary Structures", payrollRun: "Payroll Runs", payrollTransaction: "Financial Transactions",
+  budget: "School Budgets", schoolActivity: "School Activities", activityParticipation: "Activity Participation"
+};
+Object.keys(MODULE_RECORD_SHEETS).forEach(type => { RECORD_SHEETS[type] = MODULE_RECORD_SHEETS[type]; });
+const OPTIONAL_MODULE_ROLES = ["admin", "employee", "parent"];
+
+function defaultModuleSettings_() {
+  const modules = {};
+  Object.keys(OPTIONAL_MODULES).forEach(key => {
+    modules[key] = { enabled: false, viewRoles: ["admin"], manageRoles: ["admin"], authorizedEmails: [] };
+  });
+  return { modules: modules };
+}
+
+function readModuleSettings_() {
+  const sheet = ensureHeaders_(MODULE_SETTINGS_SHEET, ["key", "value", "updatedAt", "updatedBy"]);
+  const row = readRowsFrom_(sheet).find(item => String(item.key || "") === "optionalModules");
+  if (!row) return defaultModuleSettings_();
+  try {
+    const saved = JSON.parse(String(row.value || "{}"));
+    const defaults = defaultModuleSettings_();
+    Object.keys(OPTIONAL_MODULES).forEach(key => {
+      const module = saved.modules && saved.modules[key];
+      if (!module || typeof module !== "object") return;
+      defaults.modules[key] = {
+        enabled: module.enabled === true,
+        viewRoles: Array.isArray(module.viewRoles) ? module.viewRoles.filter(role => OPTIONAL_MODULE_ROLES.includes(role)) : ["admin"],
+        manageRoles: Array.isArray(module.manageRoles) ? module.manageRoles.filter(role => OPTIONAL_MODULE_ROLES.includes(role)) : ["admin"],
+        authorizedEmails: Array.isArray(module.authorizedEmails)
+          ? module.authorizedEmails.map(email => String(email || "").trim().toLowerCase()).filter(Boolean)
+          : []
+      };
+    });
+    return defaults;
+  } catch (error) {
+    throw new Error(`Optional module settings could not be read: ${error.message}`);
+  }
+}
+
+function moduleForRecordType_(type) {
+  return Object.keys(MODULE_RECORD_TYPES).find(key => MODULE_RECORD_TYPES[key].includes(type)) || "";
+}
+
+function moduleIsEntitled_(moduleKey, tenant) {
+  return Boolean(OPTIONAL_MODULES[moduleKey] && String(tenant && tenant.plan || "").toLowerCase() === "enterprise");
+}
+
+function moduleUserCan_(moduleKey, accessType, account, settings, tenant) {
+  const module = settings.modules[moduleKey];
+  if (!module || module.enabled !== true || !moduleIsEntitled_(moduleKey, tenant)) return false;
+  const role = String(account && (account.role || account.type) || "").toLowerCase();
+  if (moduleKey === "health") {
+    if (accessType === "manage") return role === "admin";
+    return role === "admin" || role === "employee" &&
+      module.authorizedEmails.includes(String(account.email || "").trim().toLowerCase());
+  }
+  const roles = accessType === "manage" ? module.manageRoles : module.viewRoles;
+  return roles.includes(role);
+}
+
+function moduleAccessSummary_(account, settings, tenant) {
+  const access = {};
+  Object.keys(OPTIONAL_MODULES).forEach(key => {
+    access[key] = {
+      enabled: settings.modules[key].enabled === true && moduleIsEntitled_(key, tenant),
+      canView: moduleUserCan_(key, "view", account, settings, tenant),
+      canManage: moduleUserCan_(key, "manage", account, settings, tenant)
+    };
+  });
+  return access;
+}
+
+function getModuleSettings_(body) {
+  const denied = requireSchoolAdmin_(body, "Only a school administrator can manage optional modules.");
+  if (denied) return denied;
+  const settings = readModuleSettings_();
+  return {
+    ok: true,
+    catalog: OPTIONAL_MODULES,
+    settings: settings,
+    enterprise: moduleIsEntitled_("library", body.schoolTenant || {})
+  };
+}
+
+function saveModuleSettings_(body) {
+  const denied = requireSchoolAdmin_(body, "Only a school administrator can manage optional modules.");
+  if (denied) return denied;
+  const tenant = body.schoolTenant || {};
+  if (!isSchoolOwnerAdmin_(body.authUser, tenant)) {
+    return { ok: false, error: "Only the school owner can manage subscription-wide modules." };
+  }
+  const requested = body.settings && body.settings.modules;
+  if (!requested || typeof requested !== "object") return { ok: false, error: "Module settings are invalid." };
+  const current = readModuleSettings_();
+  const next = defaultModuleSettings_();
+  for (const key of Object.keys(OPTIONAL_MODULES)) {
+    const module = requested[key];
+    if (!module || typeof module !== "object" || typeof module.enabled !== "boolean") {
+      return { ok: false, error: `Settings for ${OPTIONAL_MODULES[key].label} are invalid.` };
+    }
+    if (module.enabled && !moduleIsEntitled_(key, tenant)) {
+      return { ok: false, error: `${OPTIONAL_MODULES[key].label} requires an Enterprise subscription.` };
+    }
+    const viewRoles = Array.isArray(module.viewRoles) ? [...new Set(module.viewRoles)] : ["admin"];
+    const manageRoles = Array.isArray(module.manageRoles) ? [...new Set(module.manageRoles)] : ["admin"];
+    if (viewRoles.some(role => !OPTIONAL_MODULE_ROLES.includes(role)) ||
+        manageRoles.some(role => !["admin", "employee"].includes(role)) ||
+        manageRoles.some(role => !viewRoles.includes(role)) ||
+        !viewRoles.includes("admin") || !manageRoles.includes("admin")) {
+      return { ok: false, error: `Permissions for ${OPTIONAL_MODULES[key].label} must include administrators and valid roles.` };
+    }
+    const emails = Array.isArray(module.authorizedEmails)
+      ? [...new Set(module.authorizedEmails.map(email => String(email || "").trim().toLowerCase()).filter(Boolean))]
+      : [];
+    if (emails.some(email => email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+      return { ok: false, error: "Enter valid email addresses for confidential health access." };
+    }
+    next.modules[key] = {
+      enabled: module.enabled,
+      viewRoles: viewRoles,
+      manageRoles: manageRoles,
+      authorizedEmails: key === "health" ? emails : []
+    };
+  }
+  const sheet = ensureHeaders_(MODULE_SETTINGS_SHEET, ["key", "value", "updatedAt", "updatedBy"]);
+  const values = sheet.getDataRange().getValues();
+  const keyColumn = values[0].indexOf("key");
+  const rowIndex = values.findIndex((row, index) => index > 0 && String(row[keyColumn]) === "optionalModules");
+  const saved = {
+    key: "optionalModules",
+    value: JSON.stringify(next),
+    updatedAt: new Date().toISOString(),
+    updatedBy: String(body.authUser.email || "")
+  };
+  if (rowIndex > 0) writeRecord_(sheet, rowIndex + 1, saved, values[0].map(String));
+  else appendRecord_(sheet, saved);
+  logAudit_(body.authUser, "updated optional module settings", "moduleSettings", "optionalModules", current, next);
+  return { ok: true, settings: next, moduleAccess: moduleAccessSummary_(body.authUser, next, tenant) };
+}
 const CBT_EXAM_HEADERS = ["id", "campusId", "title", "className", "subject", "term", "academicYear", "opensAt", "closesAt", "durationMinutes", "status", "questionsJson", "createdByEmail", "createdByName", "reviewNotes", "resultsReleased", "createdAt", "updatedAt"];
 const CBT_CODE_HEADERS = ["id", "examId", "studentId", "codeHash", "issuedAt", "usedAt", "revokedAt"];
 const CBT_ATTEMPT_HEADERS = ["id", "examId", "studentId", "attemptTokenHash", "startedAt", "expiresAt", "submittedAt", "answersJson", "score", "maxScore", "writtenMarksJson", "status", "integrityEventsJson"];
@@ -77,6 +266,452 @@ const SCHOOL_DATA_EDIT_NOTICE = "Manage school records through Clasten. Changes 
 let requestSpreadsheetId = "";
 let requestSpreadsheetCache = new Map();
 let requestTenantRows = null;
+
+function createModuleFeeInvoice_(body) {
+  const moduleKey = String(body.module || "");
+  const sourceType = String(body.type || "");
+  const sourceId = String(body.id || "");
+  const feeSources = {
+    library: { libraryLoan: "fineAmount", name: "Library fine" },
+    transport: { transportAllocation: "transportFee", name: "Transport fee" },
+    hostel: { hostelAllocation: "hostelFee", name: "Hostel fee" }
+  };
+  const source = feeSources[moduleKey] && feeSources[moduleKey][sourceType];
+  if (!source || !sourceId || !MODULE_RECORD_TYPES[moduleKey]) {
+    return { ok: false, error: "This record does not support fee invoicing." };
+  }
+  const settings = readModuleSettings_();
+  if (!moduleUserCan_(moduleKey, "manage", body.authUser, settings, body.schoolTenant || {})) {
+    return { ok: false, error: "You do not have permission to invoice this module fee." };
+  }
+  if (!planSupportsFeature_((body.schoolTenant || {}).plan, "fees")) {
+    return { ok: false, error: "Module fee invoicing requires the Standard or Enterprise plan." };
+  }
+  const record = readSchoolRecords_(sourceType).find(item => String(item.id) === sourceId);
+  if (!record) return { ok: false, error: "The linked module record could not be found." };
+  const amount = Number(record[source]);
+  const student = readSchoolRecords_("student").find(item =>
+    String(item.studentId || "").trim() === String(record.studentId || "").trim() &&
+    effectiveCampusId_(item) === effectiveCampusId_(record)
+  );
+  if (!student || !Number.isFinite(amount) || amount <= 0) {
+    return { ok: false, error: "The record needs a linked student and a fee amount greater than zero." };
+  }
+  const existing = readSchoolRecords_("feeInvoice").find(invoice =>
+    String(invoice.moduleSourceType || "") === sourceType &&
+    String(invoice.moduleSourceId || "") === sourceId
+  );
+  if (existing) return { ok: false, error: "An invoice already exists for this module record." };
+  const dueDate = String(body.dueDate || "");
+  if (!isValidDateKey_(dueDate)) return { ok: false, error: "Choose a valid invoice due date." };
+  const parents = parentContactsForStudent_(student, readSchoolRecords_("parent"));
+  const parent = parents[0] || {};
+  const invoice = {
+    id: Utilities.getUuid(),
+    studentId: String(student.studentId),
+    studentName: `${student.firstName || ""} ${student.lastName || ""}`.trim(),
+    parentName: parent.name || "",
+    parentEmail: parent.email || "",
+    className: String(student.className || ""),
+    campusId: effectiveCampusId_(student),
+    feePlanId: `module-${moduleKey}`,
+    feeName: source.name,
+    amount: amount,
+    discount: 0,
+    amountDue: amount,
+    dueDate: dueDate,
+    academicYear: String(body.academicYear || ""),
+    term: String(body.term || ""),
+    status: "Open",
+    createdAt: new Date().toISOString(),
+    createdBy: String(body.authUser.email || ""),
+    paidAmount: 0,
+    balance: amount,
+    moduleSourceType: sourceType,
+    moduleSourceId: sourceId
+  };
+  writeSchoolRecord_("feeInvoice", invoice);
+  logAudit_(body.authUser, "created module fee invoice", "feeInvoice", invoice.id, null, invoice);
+  return { ok: true, invoice: invoice };
+}
+
+function processPayrollRun_(body) {
+  const tenant = body.schoolTenant || {};
+  const settings = readModuleSettings_();
+  if (!moduleUserCan_("payroll", "manage", body.authUser, settings, tenant)) {
+    return { ok: false, error: "You do not have permission to process payroll." };
+  }
+  const run = readSchoolRecords_("payrollRun").find(item => String(item.id) === String(body.id || ""));
+  if (!run) return { ok: false, error: "The payroll run could not be found." };
+  if (String(run.status || "").toLowerCase() === "processed") {
+    return { ok: false, error: "This payroll run has already been processed." };
+  }
+  const salaries = readSchoolRecords_("payrollSalary").filter(item =>
+    String(item.status || "Active").toLowerCase() === "active" &&
+    effectiveCampusId_(item) === effectiveCampusId_(run)
+  );
+  if (!salaries.length) return { ok: false, error: "Add active employee salary structures before processing payroll." };
+  const existing = readSchoolRecords_("payrollTransaction").some(item =>
+    String(item.payrollRunId || "") === String(run.id)
+  );
+  if (existing) return { ok: false, error: "Payroll transactions already exist for this run. Review the run before retrying." };
+  let grossTotal = 0;
+  let deductionsTotal = 0;
+  let netTotal = 0;
+  const transactions = salaries.map(salary => {
+    const base = Number(salary.baseSalary || 0);
+    const allowances = Number(salary.allowances || 0);
+    const deductions = Number(salary.deductions || 0);
+    if (![base, allowances, deductions].every(Number.isFinite) || base <= 0 || allowances < 0 || deductions < 0) {
+      throw new Error(`Salary structure for ${salary.employeeEmail} contains invalid amounts.`);
+    }
+    const gross = base + allowances;
+    const net = gross - deductions;
+    if (net < 0) throw new Error(`Deductions exceed gross salary for ${salary.employeeEmail}.`);
+    grossTotal += gross;
+    deductionsTotal += deductions;
+    netTotal += net;
+    return {
+      id: Utilities.getUuid(),
+      campusId: effectiveCampusId_(salary),
+      payrollRunId: String(run.id),
+      employeeEmail: String(salary.employeeEmail || "").toLowerCase(),
+      employeeName: String(salary.employeeName || ""),
+      grossAmount: gross,
+      deductionAmount: deductions,
+      transactionType: "Expense",
+      category: "Payroll",
+      amount: net,
+      transactionDate: String(run.periodEnd || ""),
+      reference: `PAY-${String(run.id).slice(0, 8)}-${String(salary.employeeEmail || "").split("@")[0]}`,
+      description: `Net salary for ${String(run.periodStart)} to ${String(run.periodEnd)}; gross ${gross}, deductions ${deductions}.`,
+      approvalStatus: "Pending"
+    };
+  });
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    if (readSchoolRecords_("payrollTransaction").some(item => String(item.payrollRunId || "") === String(run.id))) {
+      return { ok: false, error: "Payroll transactions were created by another request. Refresh before continuing." };
+    }
+    transactions.forEach(record => writeSchoolRecord_("payrollTransaction", record));
+    const before = { ...run };
+    Object.assign(run, {
+      grossTotal: grossTotal,
+      deductionsTotal: deductionsTotal,
+      netTotal: netTotal,
+      status: "Processed",
+      approvalStatus: "Pending",
+      processedAt: new Date().toISOString(),
+      processedByEmail: String(body.authUser.email || "")
+    });
+    writeSchoolRecord_("payrollRun", run);
+    logAudit_(body.authUser, "processed payroll run", "payrollRun", run.id, before, run,
+      `${transactions.length} staff payslip transaction(s) await approval.`);
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, run: run, transactions: transactions };
+}
+
+function sendLibraryOverdueReminders_(body) {
+  const settings = readModuleSettings_();
+  if (!moduleUserCan_("library", "manage", body.authUser, settings, body.schoolTenant || {})) {
+    return { ok: false, error: "You do not have permission to send library reminders." };
+  }
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const reminderCutoff = Date.now() - 7 * 86400000;
+  const overdue = readSchoolRecords_("libraryLoan").filter(loan =>
+    !loan.returnedAt && String(loan.status || "").toLowerCase() !== "returned" &&
+    String(loan.dueAt || "").slice(0, 10) < today &&
+    (!loan.lastReminderAt || !Number.isFinite(new Date(loan.lastReminderAt).getTime()) ||
+      new Date(loan.lastReminderAt).getTime() < reminderCutoff)
+  );
+  const students = readSchoolRecords_("student");
+  const parents = readSchoolRecords_("parent");
+  let sent = 0;
+  let skipped = 0;
+  const failures = [];
+  overdue.forEach(loan => {
+    const student = students.find(item =>
+      String(item.studentId || "").trim() === String(loan.studentId || "").trim() &&
+      effectiveCampusId_(item) === effectiveCampusId_(loan)
+    );
+    if (!student) { skipped++; return; }
+    const contacts = parentContactsForStudent_(student, parents).filter(parent =>
+      String(parent.email || "").trim()
+    );
+    if (!contacts.length) { skipped++; return; }
+    const message = `${loan.bookTitle || "A library book"} was due on ${String(loan.dueAt).slice(0, 10)}. Please return it to the school library.`;
+    let loanSent = false;
+    contacts.forEach(parent => {
+      try {
+        appendInboxMessage_(parent.email, "Overdue library book", message, "School Library", "library");
+        if (parent.email) MailApp.sendEmail({ to: parent.email, subject: "Overdue library book", body: message });
+        sent++;
+        loanSent = true;
+      } catch (error) {
+        failures.push(`${parent.email}: ${error.message}`);
+      }
+    });
+    if (loanSent) {
+      const before = { ...loan };
+      loan.lastReminderAt = new Date().toISOString();
+      writeSchoolRecord_("libraryLoan", loan);
+      logAudit_(body.authUser, "sent overdue reminder", "libraryLoan", loan.id, before, loan);
+    }
+  });
+  logAudit_(body.authUser, "sent overdue library reminders", "libraryLoan", "", null,
+    { overdueCount: overdue.length, sent: sent, skipped: skipped, failures: failures.length });
+  if (failures.length) return { ok: false, error: `Some reminders failed: ${failures.slice(0, 3).join("; ")}`, sent: sent, skipped: skipped };
+  return { ok: true, sent: sent, skipped: skipped, overdue: overdue.length };
+}
+
+function notifyTransportAttendance_(record, actor) {
+  const student = readSchoolRecords_("student").find(item =>
+    String(item.studentId || "").trim() === String(record.studentId || "").trim() &&
+    effectiveCampusId_(item) === effectiveCampusId_(record)
+  );
+  if (!student) return "Bus attendance was saved, but the linked student could not be found for parent notification.";
+  const parents = parentContactsForStudent_(student, readSchoolRecords_("parent"));
+  if (!parents.length) return "Bus attendance was saved, but no linked parent contact is available.";
+  const direction = String(record.direction || "").toLowerCase() === "pickup" ? "picked up" : "dropped off";
+  const message = `${student.firstName || "Your student"} ${direction} by school transport on ${String(record.attendanceDate || "")}.`;
+  const failures = [];
+  parents.forEach(parent => {
+    try {
+      appendInboxMessage_(parent.email, "School transport update", message, "School Transport", "transport");
+      if (parent.email) MailApp.sendEmail({ to: parent.email, subject: "School transport update", body: message });
+    } catch (error) {
+      failures.push(`${parent.email}: ${error.message}`);
+    }
+  });
+  return failures.length ? `Bus attendance was saved, but some parent notifications failed: ${failures.join("; ")}` : "";
+}
+
+function saveActivityConsent_(body) {
+  const actor = body.authUser || {};
+  const tenant = body.schoolTenant || {};
+  const settings = readModuleSettings_();
+  if (String(actor.role || "").toLowerCase() !== "parent" ||
+      !moduleUserCan_("activities", "view", actor, settings, tenant)) {
+    return { ok: false, error: "Only an authorized parent can respond to an activity consent request." };
+  }
+  const activity = readSchoolRecords_("schoolActivity").find(item =>
+    String(item.id) === String(body.activityId || "")
+  );
+  const student = readSchoolRecords_("student").find(item =>
+    String(item.studentId || "").trim() === String(body.studentId || "").trim()
+  );
+  if (!activity || !student ||
+      effectiveCampusId_(activity) !== effectiveCampusId_(student) ||
+      !linkedStudentIdsForParent_(actor, [student]).has(String(student.studentId))) {
+    return { ok: false, error: "The activity or linked student could not be verified." };
+  }
+  if (String(activity.excursion || "").toLowerCase() !== "yes") {
+    return { ok: false, error: "This activity does not require parental consent." };
+  }
+  const consent = String(body.consent || "").toLowerCase();
+  if (!["granted", "declined"].includes(consent)) return { ok: false, error: "Choose whether to grant or decline consent." };
+  const existing = readSchoolRecords_("activityParticipation").find(item =>
+    String(item.activityId) === String(activity.id) && String(item.studentId) === String(student.studentId)
+  );
+  const record = {
+    ...(existing || {}),
+    id: existing && existing.id || Utilities.getUuid(),
+    campusId: effectiveCampusId_(student),
+    activityId: activity.id,
+    studentId: student.studentId,
+    parentEmail: String(actor.email || "").toLowerCase(),
+    status: existing && existing.status || "Registered",
+    attendance: existing && existing.attendance || "Not recorded",
+    consent: consent === "granted" ? "Granted" : "Declined",
+    createdAt: existing && existing.createdAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+  writeSchoolRecord_("activityParticipation", record);
+  logAudit_(actor, "updated excursion consent", "activityParticipation", record.id, existing || null, record);
+  return { ok: true, record: record };
+}
+
+const MODULE_RECORD_FIELDS = {
+  libraryBook: ["title", "author", "isbn", "category", "classification", "barcode", "totalCopies", "availableCopies", "status"],
+  libraryMember: ["memberType", "studentId", "employeeEmail", "membershipNumber", "joinedAt", "status"],
+  libraryLoan: ["studentId", "bookId", "bookTitle", "borrowedAt", "dueAt", "returnedAt", "lastReminderAt", "fineAmount", "status"],
+  libraryReservation: ["studentId", "bookId", "bookTitle", "requestedAt", "status"],
+  libraryResource: ["title", "category", "description", "resourceUrl", "accessLevel"],
+  transportVehicle: ["registrationNumber", "makeModel", "capacity", "driverEmail", "conductorEmail", "status", "gpsSupported"],
+  transportRoute: ["name", "vehicleId", "stops", "routeDescription", "status"],
+  transportAllocation: ["studentId", "routeId", "routeName", "pickupStop", "dropoffStop", "transportFee", "term", "academicYear", "status"],
+  transportMaintenance: ["vehicleId", "maintenanceDate", "description", "cost", "nextServiceDate", "status"],
+  transportAttendance: ["studentId", "routeId", "attendanceDate", "direction", "status"],
+  healthRecord: ["recordFor", "studentId", "employeeEmail", "bloodType", "allergies", "conditions", "emergencyContactName", "emergencyContactPhone", "medicalNotes"],
+  clinicVisit: ["studentId", "employeeEmail", "visitDate", "complaint", "treatment", "outcome", "followUp"],
+  medicalIncident: ["affectedType", "studentId", "employeeEmail", "incidentAt", "details", "firstAid", "actionTaken"],
+  medicationRecord: ["studentId", "employeeEmail", "medication", "dosage", "administeredAt", "administeredBy", "notes"],
+  hostelBuilding: ["name", "address", "houseparentEmail", "status"],
+  hostelRoom: ["buildingId", "name", "capacity", "beds", "gender", "status"],
+  hostelAllocation: ["studentId", "roomId", "bedNumber", "startDate", "endDate", "hostelFee", "term", "academicYear", "status"],
+  hostelAttendance: ["studentId", "attendanceDate", "status", "notes"],
+  hostelInspection: ["roomId", "inspectionDate", "inspectorEmail", "score", "findings", "status"],
+  hostelComplaint: ["studentId", "roomId", "submittedAt", "category", "details", "status", "resolution"],
+  payrollSalary: ["employeeEmail", "employeeName", "baseSalary", "payFrequency", "effectiveDate", "allowances", "deductions", "status"],
+  payrollRun: ["periodStart", "periodEnd", "processedAt", "processedByEmail", "grossTotal", "deductionsTotal", "netTotal", "approvalStatus", "notes"],
+  payrollTransaction: ["payrollRunId", "employeeEmail", "employeeName", "grossAmount", "deductionAmount", "transactionType", "category", "amount", "transactionDate", "reference", "description", "approvalStatus"],
+  budget: ["name", "category", "periodStart", "periodEnd", "allocatedAmount", "spentAmount"],
+  schoolActivity: ["title", "activityType", "date", "startTime", "endTime", "location", "description", "excursion", "status"],
+  activityParticipation: ["activityId", "studentId", "parentEmail", "status", "attendance", "consent"]
+};
+
+function validateModuleRecord_(type, record, actor, tenant) {
+  const allowedFields = MODULE_RECORD_FIELDS[type];
+  if (!allowedFields) return { ok: false, error: "The optional module record type is invalid." };
+  const allowed = new Set(["id", "campusId", "createdAt", "updatedAt", "createdByEmail"].concat(allowedFields));
+  const unexpected = Object.keys(record).find(key => !allowed.has(key));
+  if (unexpected) return { ok: false, error: `The field "${unexpected}" is not supported for this record.` };
+  const campusId = validatedCampusId_(tenant, record.campusId || DEFAULT_CAMPUS_ID);
+  if (!campusId) return { ok: false, error: "Select an active campus in this school workspace." };
+  record.campusId = campusId;
+  for (const [key, value] of Object.entries(record)) {
+    if (typeof value === "string" && value.length > (key === "medicalNotes" || key === "details" || key === "description" ? 5000 : 500)) {
+      return { ok: false, error: `The ${key} field is too long.` };
+    }
+  }
+  const requiredByType = {
+    libraryBook: ["title", "author", "category"], libraryMember: ["memberType"],
+    libraryLoan: ["studentId", "bookId", "dueAt"], libraryReservation: ["studentId", "bookId"],
+    libraryResource: ["title", "resourceUrl"], transportVehicle: ["registrationNumber"],
+    transportRoute: ["name"], transportAllocation: ["studentId", "routeId"],
+    transportMaintenance: ["vehicleId", "maintenanceDate", "description"],
+    transportAttendance: ["studentId", "attendanceDate", "direction", "status"],
+    healthRecord: ["recordFor"], clinicVisit: ["visitDate", "complaint"],
+    medicalIncident: ["incidentAt", "details"], medicationRecord: ["medication", "administeredAt"],
+    hostelBuilding: ["name"], hostelRoom: ["buildingId", "name"],
+    hostelAllocation: ["studentId", "roomId", "bedNumber", "startDate"],
+    hostelAttendance: ["studentId", "attendanceDate", "status"],
+    hostelInspection: ["roomId", "inspectionDate"], hostelComplaint: ["category", "details"],
+    payrollSalary: ["employeeEmail", "baseSalary", "effectiveDate"],
+    payrollRun: ["periodStart", "periodEnd"], payrollTransaction: ["transactionType", "category", "amount", "transactionDate"],
+    budget: ["name", "category", "allocatedAmount"], schoolActivity: ["title", "activityType", "date"],
+    activityParticipation: ["activityId", "studentId"]
+  };
+  const missing = (requiredByType[type] || []).find(key => !String(record[key] == null ? "" : record[key]).trim());
+  if (missing) return { ok: false, error: `Enter ${missing} before saving this record.` };
+  const numericFields = ["totalCopies", "availableCopies", "capacity", "beds", "fineAmount", "transportFee", "cost", "baseSalary", "allowances", "deductions", "grossAmount", "deductionAmount", "grossTotal", "deductionsTotal", "netTotal", "amount", "allocatedAmount", "spentAmount", "score"];
+  for (const key of numericFields) {
+    if (record[key] === undefined || record[key] === "") continue;
+    const number = Number(record[key]);
+    if (!Number.isFinite(number) || number < 0) return { ok: false, error: `${key} must be a non-negative number.` };
+    record[key] = number;
+  }
+  if (record.resourceUrl && !/^https:\/\/[^\s]+$/i.test(String(record.resourceUrl))) {
+    return { ok: false, error: "Digital resource links must use HTTPS." };
+  }
+  if (record.studentId) {
+    const student = readSchoolRecords_("student").find(item =>
+      String(item.studentId || "").trim() === String(record.studentId).trim() &&
+      effectiveCampusId_(item) === campusId
+    );
+    if (!student) return { ok: false, error: "Select a valid student in the active campus." };
+  }
+  const employeeEmail = String(record.employeeEmail || record.driverEmail || "").trim().toLowerCase();
+  if (employeeEmail && !readSchoolRecords_("employee").some(item =>
+    String(item.email || "").trim().toLowerCase() === employeeEmail && effectiveCampusId_(item) === campusId
+  )) return { ok: false, error: "Select a valid employee in the active campus." };
+  if (type === "libraryMember" &&
+      (String(record.memberType).toLowerCase() === "student" && !record.studentId ||
+       String(record.memberType).toLowerCase() === "staff" && !record.employeeEmail)) {
+    return { ok: false, error: "Link the membership to the selected student or employee." };
+  }
+  if (type === "libraryLoan") {
+    const existingLoan = readSchoolRecords_("libraryLoan").find(item =>
+      String(item.id || "") === String(record.id || "")
+    );
+    const issuingBook = !existingLoan ||
+      String(existingLoan.status || "").toLowerCase() !== "borrowed" ||
+      String(existingLoan.bookId || "") !== String(record.bookId || "");
+    if (issuingBook && !readSchoolRecords_("libraryMember").some(item =>
+      String(item.memberType || "").toLowerCase() === "student" &&
+      String(item.studentId || "").trim() === String(record.studentId || "").trim() &&
+      String(item.status || "Active").toLowerCase() === "active" &&
+      effectiveCampusId_(item) === campusId
+    )) {
+      return { ok: false, error: "The student needs an active library membership before borrowing a book." };
+    }
+  }
+  if (["healthRecord", "medicalIncident"].includes(type)) {
+    const personType = String(record.recordFor || record.affectedType || "").toLowerCase();
+    if (personType === "student" && !record.studentId || personType === "staff" && !record.employeeEmail) {
+      return { ok: false, error: "Link the medical record to the selected student or employee." };
+    }
+    if (!["student", "staff"].includes(personType)) return { ok: false, error: "Choose whether this medical record is for a student or staff member." };
+  }
+  if (["clinicVisit", "medicationRecord"].includes(type) && !record.studentId && !record.employeeEmail) {
+    return { ok: false, error: "Link this clinic record to a student or staff member." };
+  }
+  const linkedModuleRecord = (recordType, id) => !id ||
+    readSchoolRecords_(recordType).some(item => String(item.id) === String(id) && effectiveCampusId_(item) === campusId);
+  const moduleReferences = {
+    libraryLoan: [["libraryBook", record.bookId]], libraryReservation: [["libraryBook", record.bookId]],
+    transportRoute: [["transportVehicle", record.vehicleId]], transportAllocation: [["transportRoute", record.routeId]],
+    transportMaintenance: [["transportVehicle", record.vehicleId]], transportAttendance: [["transportRoute", record.routeId]],
+    hostelRoom: [["hostelBuilding", record.buildingId]], hostelAllocation: [["hostelRoom", record.roomId]],
+    hostelInspection: [["hostelRoom", record.roomId]], hostelComplaint: [["hostelRoom", record.roomId]],
+    activityParticipation: [["schoolActivity", record.activityId]]
+  };
+  for (const [recordType, referenceId] of moduleReferences[type] || []) {
+    if (!linkedModuleRecord(recordType, referenceId)) return { ok: false, error: `Select a valid ${recordType.replace(/([A-Z])/g, " $1").toLowerCase()} in the active campus.` };
+  }
+  if (type === "libraryBook" && Number(record.availableCopies) > Number(record.totalCopies)) {
+    return { ok: false, error: "Available copies cannot exceed total copies." };
+  }
+  if (type === "libraryBook") {
+    const activeLoans = readSchoolRecords_("libraryLoan").filter(item =>
+      String(item.bookId || "") === String(record.id || "") &&
+      !item.returnedAt && String(item.status || "").toLowerCase() === "borrowed"
+    ).length;
+    if (Number(record.totalCopies || 0) < activeLoans ||
+        Number(record.availableCopies || 0) > Number(record.totalCopies || 0) - activeLoans) {
+      return { ok: false, error: "Book copy counts must account for copies currently on loan." };
+    }
+  }
+  if (type === "hostelRoom" && Number(record.beds) > Number(record.capacity)) {
+    return { ok: false, error: "The number of beds cannot exceed room capacity." };
+  }
+  if (type === "hostelAllocation") {
+    const room = readSchoolRecords_("hostelRoom").find(item =>
+      String(item.id) === String(record.roomId) && effectiveCampusId_(item) === campusId
+    );
+    if (!room) return { ok: false, error: "Select a valid hostel room in the active campus." };
+    const allocations = readSchoolRecords_("hostelAllocation").filter(item =>
+      String(item.id) !== String(record.id || "") &&
+      String(item.roomId) === String(room.id) &&
+      String(item.status || "Active").toLowerCase() === "active"
+    );
+    if (allocations.some(item => String(item.bedNumber).toLowerCase() === String(record.bedNumber).toLowerCase())) {
+      return { ok: false, error: "This bed is already allocated." };
+    }
+    if (allocations.length >= Number(room.beds || room.capacity || 0)) {
+      return { ok: false, error: "This room has no available beds." };
+    }
+  }
+  if (type === "activityParticipation" && String(record.attendance || "").toLowerCase() === "present") {
+    const activity = readSchoolRecords_("schoolActivity").find(item => String(item.id) === String(record.activityId));
+    if (activity && String(activity.excursion || "").toLowerCase() === "yes" &&
+        !["granted", "not required"].includes(String(record.consent || "").toLowerCase())) {
+      return { ok: false, error: "Parental consent must be granted before recording excursion attendance." };
+    }
+  }
+  const dateFields = ["borrowedAt", "dueAt", "returnedAt", "joinedAt", "requestedAt", "maintenanceDate", "nextServiceDate", "attendanceDate", "visitDate", "incidentAt", "administeredAt", "startDate", "endDate", "inspectionDate", "submittedAt", "effectiveDate", "periodStart", "periodEnd", "transactionDate", "date"];
+  for (const key of dateFields) {
+    if (record[key] && !isValidDateKey_(String(record[key]).slice(0, 10))) {
+      return { ok: false, error: `Enter a valid ${key} date.` };
+    }
+  }
+  record.updatedAt = new Date().toISOString();
+  record.createdByEmail = String(record.createdByEmail || actor.email || "");
+  return { ok: true };
+}
 
 function setup() {
   const properties = PropertiesService.getScriptProperties();
@@ -274,7 +909,7 @@ function doPost(e) {
       if (requestedCampusId && requestedCampusId !== assignedCampusId) {
         return json_({ ok: false, error: "You are not authorized to access that campus." });
       }
-      const ownerOnlyActions = ["startSubscription", "schoolPaystackSettings", "saveSchoolPaystackSettings", "updateProfile", "getAuditLog", "inviteCampusAdmin", "saveUser", "completeBrandingSetup", "announcement", "publishAnnouncement", "editMessage", "deleteMessage", "saveAutopilotSettings", "saveStudentPortalSettings"];
+      const ownerOnlyActions = ["startSubscription", "schoolPaystackSettings", "saveSchoolPaystackSettings", "updateProfile", "getAuditLog", "inviteCampusAdmin", "saveUser", "completeBrandingSetup", "announcement", "publishAnnouncement", "editMessage", "deleteMessage", "saveAutopilotSettings", "saveStudentPortalSettings", "getModuleSettings", "saveModuleSettings"];
       if (ownerOnlyActions.includes(String(body.action || ""))) {
         return json_({ ok: false, error: "Only the school owner can manage this school-wide setting." });
       }
@@ -288,7 +923,7 @@ function doPost(e) {
         body.record.campusId = assignedCampusId;
       }
     }
-    const readOnlyActions = ["getRecords", "getIntelligence", "askIntelligence", "exportIntelligenceReport", "getStudentConcerns", "getCommandCentre", "getAutopilot", "messages", "markMessagesRead", "clearNotifications", "updateProfile", "updateNotificationPreferences", "subscription", "schoolPaystackSettings", "getAuditLog", "supportFeedback", "cbtListExams", "cbtListAttempts", "cbtListQuestionBank", "cbtGetExamForAuthor", "getIdCardRoster", "getStudentPortalSettings", "studentPortalData", "downloadStudentPortalFile"];
+    const readOnlyActions = ["getRecords", "getModuleSettings", "getIntelligence", "askIntelligence", "exportIntelligenceReport", "getStudentConcerns", "getCommandCentre", "getAutopilot", "messages", "markMessagesRead", "clearNotifications", "updateProfile", "updateNotificationPreferences", "subscription", "schoolPaystackSettings", "getAuditLog", "supportFeedback", "cbtListExams", "cbtListAttempts", "cbtListQuestionBank", "cbtGetExamForAuthor", "getIdCardRoster", "getStudentPortalSettings", "studentPortalData", "downloadStudentPortalFile"];
     const cbtActions = ["cbtListExams", "cbtListAttempts", "cbtListQuestionBank", "cbtGetExamForAuthor", "cbtSaveQuestionBank", "cbtCreateExam", "cbtUpdateExam", "cbtDeleteExam", "cbtReviewExam", "cbtPublishExam", "cbtGenerateAccessCodes", "cbtMarkWritten", "cbtReleaseResults"];
     const requiredFeature = body.action === "getIdCardRoster" || body.action === "issueIdCards"
       ? "idCards"
@@ -367,6 +1002,18 @@ function doPost(e) {
         return json_(startSchoolFeePayment_(body, tenant));
       case "getRecords":
         return json_(getRecords_(body));
+      case "getModuleSettings":
+        return json_(getModuleSettings_(body));
+      case "saveModuleSettings":
+        return json_(saveModuleSettings_(body));
+      case "createModuleFeeInvoice":
+        return json_(createModuleFeeInvoice_(body));
+      case "processPayrollRun":
+        return json_(processPayrollRun_(body));
+      case "sendLibraryOverdueReminders":
+        return json_(sendLibraryOverdueReminders_(body));
+      case "saveActivityConsent":
+        return json_(saveActivityConsent_(body));
       case "getStudentPortalSettings":
         return json_(getStudentPortalSettings_(body));
       case "saveStudentPortalSettings":
@@ -5264,6 +5911,8 @@ function getRecords_(body) {
   const properties = PropertiesService.getScriptProperties();
   const needsMigration = properties.getProperty(migrationKey) !== "true";
   const allRecordTypes = Object.keys(RECORD_SHEETS).filter(type => type !== "studentConcern");
+  const moduleSettings = readModuleSettings_();
+  const moduleAccess = moduleAccessSummary_(account, moduleSettings, tenant);
   const employeeRecord = role === "employee"
     ? readSchoolRecords_("employee").find(record =>
       String(record.email || "").trim().toLowerCase() === String(account.email || "").trim().toLowerCase()
@@ -5277,7 +5926,7 @@ function getRecords_(body) {
     parentPortalSettings.enabled &&
     parentPortalSettings.modules.assignments &&
     parentPortalSettings.modules.assignmentSubmissions);
-  const roleVisibleRecordTypes = role === "admin"
+  let roleVisibleRecordTypes = role === "admin"
     ? allRecordTypes.filter(type => type !== "employeeAttendance")
     : role === "parent"
       ? ["student", "attendance", "reportCard", "fee", "feeInvoice", "feePlan"]
@@ -5288,6 +5937,15 @@ function getRecords_(body) {
           .concat(canEnterGrades ? ["student", "academic", "gradeEntry", "studentSubmission"] : [])
           .concat(canManageFees ? ["student", "fee", "feeInvoice", "feePlan"] : [])
         : [];
+  Object.keys(MODULE_RECORD_TYPES).forEach(moduleKey => {
+    if (moduleAccess[moduleKey].canView) {
+      roleVisibleRecordTypes = roleVisibleRecordTypes.concat(MODULE_RECORD_TYPES[moduleKey]);
+    }
+  });
+  roleVisibleRecordTypes = [...new Set(roleVisibleRecordTypes)].filter(type => {
+    const moduleKey = moduleForRecordType_(type);
+    return !moduleKey || moduleAccess[moduleKey].canView;
+  });
   const requestedRecordTypes = Array.isArray(body.recordTypes)
     ? [...new Set(body.recordTypes.map(type => String(type || "")))]
       .filter(type => allRecordTypes.includes(type) && roleVisibleRecordTypes.includes(type))
@@ -5504,6 +6162,19 @@ function getRecords_(body) {
         String(record.teacherEmail || "").toLowerCase() === email
       )
       : [];
+    Object.keys(MODULE_RECORD_TYPES).forEach(moduleKey => {
+      MODULE_RECORD_TYPES[moduleKey].forEach(type => {
+        records[type] = (records[type] || []).filter(record =>
+          type === "schoolActivity" ||
+          type === "activityParticipation" &&
+            (String(record.parentEmail || "").trim().toLowerCase() === email ||
+             linkedStudentIds.has(String(record.studentId || "").trim())) ||
+          ["libraryMember", "libraryLoan", "libraryReservation", "transportAllocation",
+            "transportAttendance", "hostelAllocation", "hostelAttendance", "hostelComplaint"].includes(type) &&
+            linkedStudentIds.has(String(record.studentId || "").trim())
+        );
+      });
+    });
   } else if (role !== "admin") {
     const email = String(account.email || "").toLowerCase();
     records.employee = (records.employee || []).filter(record =>
@@ -5591,7 +6262,8 @@ function getRecords_(body) {
       String(student.studentId || "").trim(),
       effectiveCampusId_(student)
     ]));
-    const scopedTypes = ["student", "employee", "application", "academic", "attendance", "employeeLeave", "timetable", "reportCard", "gradeEntry", "followUp", "fee", "feeInvoice", "event"];
+    const scopedTypes = ["student", "employee", "application", "academic", "attendance", "employeeLeave", "timetable", "reportCard", "gradeEntry", "followUp", "fee", "feeInvoice", "event"]
+      .concat(Object.keys(MODULE_RECORD_TYPES).flatMap(key => MODULE_RECORD_TYPES[key]));
     scopedTypes.forEach(type => {
       records[type] = (records[type] || []).filter(record => {
         const campusByStudent = record.studentId && campusByStudentId.get(String(record.studentId).trim());
@@ -5666,6 +6338,7 @@ function getRecords_(body) {
   return {
     ok: true,
     records: records,
+    moduleAccess: moduleAccess,
     campuses: role === "admin" ? campusSummaries : [],
     activeCampusId: activeCampusId,
     serverToday: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd"),
@@ -6010,7 +6683,7 @@ function notifyAttendanceAbsences_(absences, actor, portalUrl) {
 function auditSafeValue_(value) {
   if (Array.isArray(value)) return value.map(auditSafeValue_);
   if (!value || typeof value !== "object") return value;
-  const hidden = /password|secret|token|credential|passport|profilepicture|image|photo/i;
+  const hidden = /password|secret|token|credential|passport|profilepicture|image|photo|medical|allerg|diagnos|treatment|medication|bloodtype|emergency/i;
   return Object.keys(value).reduce((safe, key) => {
     if (!hidden.test(key)) safe[key] = auditSafeValue_(value[key]);
     return safe;
@@ -6422,13 +7095,27 @@ function saveRecord_(body, accountSaved = false) {
   }
   const type = String(body.type || "");
   const record = body.record;
-  const allowedTypes = ["campus", "student", "employee", "parent", "application", "academic", "attendance", "timetable", "reportCard", "gradeScale", "gradeEntry", "followUp", "fee", "feePlan", "event", "studentAssignment", "learningMaterial"];
+  const allowedTypes = ["campus", "student", "employee", "parent", "application", "academic", "attendance", "timetable", "reportCard", "gradeScale", "gradeEntry", "followUp", "fee", "feePlan", "event", "studentAssignment", "learningMaterial"]
+    .concat(Object.keys(MODULE_RECORD_SHEETS));
   if (!allowedTypes.includes(type) || !record || typeof record !== "object") {
     return { ok: false, error: "The school record is invalid." };
   }
   const role = String(actor.role || actor.type || "").toLowerCase();
   const tenant = body.schoolTenant || findTenantBySpreadsheetId_(requestSpreadsheetId) || {};
   const recordData = { ...record };
+  const moduleKey = moduleForRecordType_(type);
+  if (moduleKey) {
+    const settings = readModuleSettings_();
+    if (!moduleUserCan_(moduleKey, "manage", actor, settings, tenant)) {
+      return { ok: false, error: `${OPTIONAL_MODULES[moduleKey].label} is disabled or you do not have permission to manage it.` };
+    }
+    const validation = validateModuleRecord_(type, recordData, actor, tenant);
+    if (!validation.ok) return validation;
+    if (!recordData.createdAt) recordData.createdAt = new Date().toISOString();
+    if (moduleKey === "health" && !["admin", "employee"].includes(role)) {
+      return { ok: false, error: "Health records are restricted to authorized school personnel." };
+    }
+  }
   let canManageLearningContent = false;
   if (["studentAssignment", "learningMaterial"].includes(type)) {
     const employee = role === "employee" ? readSchoolRecords_("employee").find(item =>
@@ -6902,10 +7589,11 @@ function saveRecord_(body, accountSaved = false) {
   delete recordData.password;
   delete recordData.passport;
   let updated;
-  const campusLock = type === "campus" && campusMetadataChanged
+  const recordLock = (type === "campus" && campusMetadataChanged ||
+    ["libraryBook", "libraryLoan"].includes(type))
     ? LockService.getScriptLock()
     : null;
-  if (campusLock) campusLock.waitLock(10000);
+  if (recordLock) recordLock.waitLock(10000);
   try {
     if (type === "campus" && campusMetadataChanged) {
       const currentCampuses = readSchoolRecords_("campus");
@@ -6927,6 +7615,49 @@ function saveRecord_(body, accountSaved = false) {
       updated = writeSchoolRecord_(type, recordData);
     } else if (type === "campus") {
       updated = true;
+    } else if (["libraryBook", "libraryLoan"].includes(type)) {
+      const validation = validateModuleRecord_(type, recordData, actor, tenant);
+      if (!validation.ok) return validation;
+      if (type === "libraryBook") {
+        updated = writeSchoolRecord_(type, recordData);
+      } else {
+        const currentLoan = readSchoolRecords_("libraryLoan").find(item =>
+          String(item.id) === String(recordData.id)
+        );
+        const wasBorrowed = currentLoan && !currentLoan.returnedAt &&
+          String(currentLoan.status || "").toLowerCase() === "borrowed";
+        const willBeBorrowed = !recordData.returnedAt &&
+          String(recordData.status || "").toLowerCase() === "borrowed";
+        const explicitlyReturned = Boolean(recordData.returnedAt) ||
+          String(recordData.status || "").toLowerCase() === "returned";
+        const previousBookId = String(currentLoan && currentLoan.bookId || "");
+        const nextBookId = String(recordData.bookId || "");
+        if (willBeBorrowed && (!wasBorrowed || previousBookId !== nextBookId)) {
+          const nextBook = readSchoolRecords_("libraryBook").find(item =>
+            String(item.id) === nextBookId && effectiveCampusId_(item) === effectiveCampusId_(recordData)
+          );
+          if (!nextBook || Number(nextBook.availableCopies || 0) <= 0) {
+            return { ok: false, error: "No copies of this book are currently available." };
+          }
+          const beforeBook = { ...nextBook };
+          nextBook.availableCopies = Number(nextBook.availableCopies || 0) - 1;
+          writeSchoolRecord_("libraryBook", nextBook);
+          logAudit_(actor, "issued library book", "libraryBook", nextBook.id, beforeBook, nextBook);
+        }
+        if (wasBorrowed && (explicitlyReturned || willBeBorrowed && previousBookId !== nextBookId)) {
+          const previousBook = readSchoolRecords_("libraryBook").find(item => String(item.id) === previousBookId);
+          if (previousBook) {
+            const beforeBook = { ...previousBook };
+            previousBook.availableCopies = Math.min(
+              Number(previousBook.totalCopies || 0),
+              Number(previousBook.availableCopies || 0) + 1
+            );
+            writeSchoolRecord_("libraryBook", previousBook);
+            logAudit_(actor, "returned library book", "libraryBook", previousBook.id, beforeBook, previousBook);
+          }
+        }
+        updated = writeSchoolRecord_(type, recordData);
+      }
     } else {
       updated = writeSchoolRecord_(type, recordData);
     }
@@ -6934,7 +7665,7 @@ function saveRecord_(body, accountSaved = false) {
       saveCampusPin_(tenant.tenantId, recordData.id, campusPinToSet);
     }
   } finally {
-    if (campusLock) campusLock.releaseLock();
+    if (recordLock) recordLock.releaseLock();
   }
   logAudit_(actor, updated ? "updated record" : "created record", type, id, oldRecord, recordData);
   if (type === "feePlan") {
@@ -6953,6 +7684,14 @@ function saveRecord_(body, accountSaved = false) {
       actor,
       body.portalUrl
     );
+  }
+  if (type === "transportAttendance") {
+    try {
+      notificationWarning = notifyTransportAttendance_(recordData, actor);
+    } catch (error) {
+      console.error(`Bus attendance was saved, but parent notification delivery failed: ${error.message}`);
+      notificationWarning = `Bus attendance was saved, but parent notifications failed: ${error.message}`;
+    }
   }
   if (type === "employee" && !accountSaved) {
     if (String(recordData.dashboardStatus || "").toLowerCase() === "active") {
@@ -7777,7 +8516,11 @@ function deleteRecord_(body) {
   const actor = body.authUser;
   const type = String(body.type || "");
   const id = String(body.id || "");
-  if (!actor || String(actor.role || "").toLowerCase() !== "admin") {
+  const moduleKey = moduleForRecordType_(type);
+  const moduleAllowed = moduleKey && moduleUserCan_(
+    moduleKey, "manage", actor, readModuleSettings_(), body.schoolTenant || {}
+  );
+  if (!actor || (moduleKey ? !moduleAllowed : String(actor.role || "").toLowerCase() !== "admin")) {
     return { ok: false, error: "Only a school administrator can delete records." };
   }
   if (!RECORD_SHEETS[type] || !id) return { ok: false, error: "The record to delete is invalid." };
@@ -7806,6 +8549,10 @@ function deleteRecord_(body) {
   }
   if (recordRowIndex >= 0) {
     record = rowToObject_(recordValues[0], recordValues[recordRowIndex]);
+    if (moduleKey && String(actor.role || "").toLowerCase() !== "admin" &&
+        effectiveCampusId_(record) !== effectiveCampusId_(actor)) {
+      return { ok: false, error: "You are not authorized to delete records for another campus." };
+    }
     if (String(actor.role || actor.type || "").toLowerCase() === "admin" &&
         !isSchoolOwnerAdmin_(actor, body.schoolTenant || {})) {
       if (type === "parent") {
@@ -7824,7 +8571,42 @@ function deleteRecord_(body) {
         return { ok: false, error: "You are not authorized to delete records for another campus." };
       }
     }
-    recordSheet.deleteRow(recordRowIndex + 1);
+    if (type === "libraryLoan") {
+      const loanLock = LockService.getScriptLock();
+      loanLock.waitLock(10000);
+      try {
+        const latestValues = recordSheet.getDataRange().getValues();
+        const latestHeaders = latestValues[0].map(header => String(header).trim());
+        const latestIdColumn = latestHeaders.indexOf("id");
+        const latestRowIndex = latestValues.findIndex((row, index) =>
+          index > 0 && String(row[latestIdColumn]) === id
+        );
+        if (latestRowIndex < 0) return { ok: false, error: "This loan was already removed. Refresh and try again." };
+        const latestLoan = rowToObject_(latestHeaders, latestValues[latestRowIndex]);
+        const stillBorrowed = !latestLoan.returnedAt &&
+          String(latestLoan.status || "").toLowerCase() === "borrowed";
+        if (stillBorrowed) {
+          const book = readSchoolRecords_("libraryBook").find(item =>
+            String(item.id) === String(latestLoan.bookId || "")
+          );
+          if (book) {
+            const beforeBook = { ...book };
+            book.availableCopies = Math.min(
+              Number(book.totalCopies || 0),
+              Number(book.availableCopies || 0) + 1
+            );
+            writeSchoolRecord_("libraryBook", book);
+            logAudit_(actor, "restored library book after loan deletion", "libraryBook", book.id, beforeBook, book);
+          }
+        }
+        recordSheet.deleteRow(latestRowIndex + 1);
+        record = latestLoan;
+      } finally {
+        loanLock.releaseLock();
+      }
+    } else {
+      recordSheet.deleteRow(recordRowIndex + 1);
+    }
     if (type === "feePlan") {
       const feePlanName = String(record.name || "").trim().toLowerCase();
       const currentValues = recordSheet.getDataRange().getValues();
@@ -8675,7 +9457,8 @@ function saveUser_(body) {
 
   const sheet = ensureHeaders_(USERS, [
     "id", "name", "email", "password", "passwordHash", "passwordSalt", "role", "type",
-    "jobRole", "department", "className", "childStudentId", "profilePicture", "sessionVersion", "campusId",
+    "jobRole", "department", "className", "childStudentId", "studentId", "studentPortalActive",
+    "profilePicture", "sessionVersion", "campusId",
     "phone", "phoneCountry", "address", "relationship", "occupation",
     "emailAbsenceNotifications", "emailPaymentNotifications",
     "emailTimetableNotifications", "emailReportCardNotifications"
