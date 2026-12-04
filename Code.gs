@@ -70,7 +70,6 @@ const MODULE_RECORD_SHEETS = {
   payrollSalary: "Salary Structures", payrollRun: "Payroll Runs", payrollTransaction: "Financial Transactions",
   budget: "School Budgets", schoolActivity: "School Activities", activityParticipation: "Activity Participation"
 };
-Object.keys(MODULE_RECORD_SHEETS).forEach(type => { RECORD_SHEETS[type] = MODULE_RECORD_SHEETS[type]; });
 const OPTIONAL_MODULE_ROLES = ["admin", "employee", "parent"];
 
 function defaultModuleSettings_() {
@@ -241,6 +240,7 @@ const RECORD_SHEETS = {
   event: "Calendar",
   announcement: "Inbox"
 };
+Object.keys(MODULE_RECORD_SHEETS).forEach(type => { RECORD_SHEETS[type] = MODULE_RECORD_SHEETS[type]; });
 const STUDENT_WELFARE_HEADERS = [
   "id", "campusId", "studentId", "studentName", "className", "category", "severity",
   "incidentDate", "details", "recommendedAction", "status", "createdAt", "createdByEmail",
