@@ -8,6 +8,7 @@ const RECORDS = "Records";
 const TENANTS = "Schools";
 const SUBSCRIPTION_PAYMENTS = "Subscription Payments";
 const CONTACT_MESSAGES = "Contact Messages";
+const DEMO_REQUESTS = "Demo Requests";
 const SUPPORT_FEEDBACK = "Support Feedback";
 const DEFAULT_CAMPUS_ID = "campus-default";
 const AUTOPILOT_SETTINGS_PREFIX = "CLASTEN_AUTOPILOT_";
@@ -844,6 +845,7 @@ function doPost(e) {
     if (body.action === "activateParent") return json_(activateParent_(body));
     if (body.action === "activateEmployee") return json_(activateEmployee_(body));
     if (body.action === "contactMessage") return json_(sendContactMessage_(body));
+    if (body.action === "requestDemo") return json_(requestDemo_(body));
     if (body.action === "plans") {
       let annualDiscountEligible = true;
       const session = body.authToken ? getSession_(body.authToken) : null;
@@ -2592,6 +2594,141 @@ function sendContactMessage_(body) {
   sheet.getRange(rowNumber, headers.indexOf("emailStatus") + 1).setValue("Sent");
   cache.put(throttleKey, "sent", 60);
   return { ok: true, message: "Your message was saved and sent. We'll reply to your email address." };
+}
+
+function requestDemo_(body) {
+  const cleanInline = value => String(value || "").replace(/[\r\n\x00-\x1f\x7f]/g, " ").trim();
+  const name = cleanInline(body.name);
+  const school = cleanInline(body.school);
+  const email = String(body.email || "").trim().toLowerCase();
+  const role = cleanInline(body.role);
+  const phone = cleanInline(body.phone);
+  const availability = cleanInline(body.availability);
+  const focus = cleanInline(body.focus);
+  const notes = String(body.notes || "").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim();
+  const roles = [
+    "School owner / proprietor", "Administrator", "Teacher", "Parent / guardian", "Other"
+  ];
+  const focusAreas = [
+    "Full platform overview", "Fees and payments", "Admissions and student records",
+    "Attendance and timetables", "Parent communication", "Other"
+  ];
+
+  if (name.length < 2 || name.length > 120) {
+    return { ok: false, error: "Enter your name (2 to 120 characters)." };
+  }
+  if (school.length < 2 || school.length > 160) {
+    return { ok: false, error: "Enter your school name (2 to 160 characters)." };
+  }
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: "Enter a valid email address." };
+  }
+  if (!roles.includes(role)) {
+    return { ok: false, error: "Choose your role." };
+  }
+  if (phone.length > 40 || availability.length > 120 || notes.length > 2000) {
+    return { ok: false, error: "One or more optional demo details are too long." };
+  }
+  if (!focusAreas.includes(focus)) {
+    return { ok: false, error: "Choose what you would like to see in the demo." };
+  }
+
+  const properties = PropertiesService.getScriptProperties();
+  const demoEmail = String(
+    properties.getProperty("DEMO_REQUEST_EMAIL") || supportEmailAddress_()
+  ).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(demoEmail)) {
+    return { ok: false, error: "The demo request email is not configured." };
+  }
+
+  const cache = CacheService.getScriptCache();
+  const throttleKey = `demo:${cacheKey_(email)}`;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(3000);
+  try {
+    if (cache.get(throttleKey)) {
+      return { ok: false, error: "Please wait a minute before sending another demo request." };
+    }
+    cache.put(throttleKey, "pending", 60);
+  } finally {
+    lock.releaseLock();
+  }
+
+  let sheet;
+  let headers;
+  let rowNumber;
+  let sheetLockAcquired = false;
+  try {
+    lock.waitLock(3000);
+    sheetLockAcquired = true;
+    const registryId = String(properties.getProperty("MASTER_SPREADSHEET_ID") || "");
+    if (!registryId) throw new Error("Run setup() to configure the Clasten registry.");
+    sheet = ensureHeadersIn_(openSpreadsheetById_(registryId), DEMO_REQUESTS, [
+      "submittedAt", "name", "school", "role", "email", "phone",
+      "preferredAvailability", "focus", "notes", "emailStatus"
+    ]);
+    headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
+    const record = {
+      submittedAt: new Date(),
+      name: name,
+      school: school,
+      role: role,
+      email: email,
+      phone: phone,
+      preferredAvailability: availability,
+      focus: focus,
+      notes: notes,
+      emailStatus: "Pending"
+    };
+    rowNumber = sheet.getLastRow() + 1;
+    writeSafeRows_(sheet, rowNumber, [
+      headers.map(header => record[header] === undefined ? "" : record[header])
+    ]);
+  } catch (error) {
+    cache.remove(throttleKey);
+    throw error;
+  } finally {
+    if (sheetLockAcquired) lock.releaseLock();
+  }
+
+  const plainBody = [
+    "New live demo request from the Clasten website",
+    "",
+    `Name: ${name}`,
+    `School: ${school}`,
+    `Role: ${role}`,
+    `Email: ${email}`,
+    `Phone / WhatsApp: ${phone || "Not provided"}`,
+    `Preferred availability (WAT): ${availability || "Not provided"}`,
+    `Demo focus: ${focus}`,
+    "",
+    "Additional notes:",
+    notes || "Not provided"
+  ].join("\n");
+  const htmlBody = `<div style="font-family:Arial,sans-serif;color:#17233b"><h2>New live demo request</h2><p><strong>Name:</strong> ${escapeEmailHtml_(name)}</p><p><strong>School:</strong> ${escapeEmailHtml_(school)}</p><p><strong>Role:</strong> ${escapeEmailHtml_(role)}</p><p><strong>Email:</strong> ${escapeEmailHtml_(email)}</p><p><strong>Phone / WhatsApp:</strong> ${escapeEmailHtml_(phone || "Not provided")}</p><p><strong>Preferred availability (WAT):</strong> ${escapeEmailHtml_(availability || "Not provided")}</p><p><strong>Demo focus:</strong> ${escapeEmailHtml_(focus)}</p><p><strong>Additional notes:</strong></p><p style="white-space:pre-wrap">${escapeEmailHtml_(notes || "Not provided")}</p></div>`;
+
+  try {
+    MailApp.sendEmail({
+      to: demoEmail,
+      replyTo: email,
+      name: "Clasten demo requests",
+      subject: `New demo request: ${school}`,
+      body: plainBody,
+      htmlBody: htmlBody
+    });
+  } catch (error) {
+    sheet.getRange(rowNumber, headers.indexOf("emailStatus") + 1).setValue("Failed");
+    console.error(`Demo request was saved, but notification failed: ${error.message}`);
+    cache.put(throttleKey, "saved", 60);
+    return {
+      ok: true,
+      message: "Your demo request was saved, but the demo team could not be notified. Please contact support if you don't hear from us."
+    };
+  }
+
+  sheet.getRange(rowNumber, headers.indexOf("emailStatus") + 1).setValue("Sent");
+  cache.put(throttleKey, "sent", 60);
+  return { ok: true, message: "Your demo request was received. We'll email you to confirm a suitable time." };
 }
 
 function supportEmailAddress_() {
