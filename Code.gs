@@ -11854,7 +11854,7 @@ function signupRequest_(body) {
     cache.remove(key);
     throw error;
   }
-  return { ok: true, schoolCode: signup.schoolCode, message: "We sent a verification code to your email address." };
+  return { ok: true, message: "We sent a verification code to your email address." };
 }
 
 function provisionSchoolSignup_(signup) {
@@ -12092,16 +12092,14 @@ function verifySignup_(body) {
   }
   const result = provisionSchoolSignup_(signup);
   if (!result.ok) return result;
-  const response = signup.googleSignupChallenge
-    ? completeGoogleSignupSession_(signup, result, cache)
-    : result;
+  const response = completeSchoolSignupSession_(signup, result, cache);
   cache.remove(`verify:${key}`);
   cache.remove(attemptsKey);
   cache.remove(key);
   return response;
 }
 
-function completeGoogleSignupSession_(signup, provisioned, cache) {
+function completeSchoolSignupSession_(signup, provisioned, cache) {
   const challenge = String(signup.googleSignupChallenge || "");
   const tenant = findTenant_(signup.schoolCode);
   if (!tenant) throw new Error("The new school workspace could not be found after setup.");
@@ -12121,11 +12119,13 @@ function completeGoogleSignupSession_(signup, provisioned, cache) {
     ? "Your school is ready. Complete payment to activate the selected plan."
     : "Your school trial is ready. Welcome to Clasten.";
   session.setupWarning = provisioned.setupWarning || SCHOOL_DATA_EDIT_NOTICE;
-  cache.remove(`google-signup:${challenge}`);
-  cache.remove(`google-signup-prepared:${challenge}`);
-  cache.remove(`google-signup-verified:${challenge}`);
-  cache.remove(`google-signup-email-code:${challenge}`);
-  cache.remove(`google-signup-email-attempts:${challenge}`);
+  if (challenge) {
+    cache.remove(`google-signup:${challenge}`);
+    cache.remove(`google-signup-prepared:${challenge}`);
+    cache.remove(`google-signup-verified:${challenge}`);
+    cache.remove(`google-signup-email-code:${challenge}`);
+    cache.remove(`google-signup-email-attempts:${challenge}`);
+  }
   return session;
 }
 
@@ -12255,7 +12255,7 @@ function googleSignupCreateSchool_(body) {
   try {
     const provisioned = provisionSchoolSignup_(signup);
     if (!provisioned.ok) return provisioned;
-    return completeGoogleSignupSession_(signup, provisioned, cache);
+    return completeSchoolSignupSession_(signup, provisioned, cache);
   } finally {
     cache.remove(reservation.key);
   }
