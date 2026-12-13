@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Clasten - School Management</title>
+  <title>Clasten EDU - School Management</title>
   <link rel="icon" type="image/png" href="flags/logo%202.png">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
@@ -374,11 +374,12 @@
     .portal-animated-logo{width:38px;height:38px;flex:0 0 38px;gap:0;padding:2px;overflow:hidden;border-radius:12px;animation:scholaro-logo-cycle 10s ease-in-out infinite both}
     .portal-animated-logo .logo-image{width:34px;height:34px;flex:0 0 34px;object-fit:contain;border-radius:11px;box-shadow:0 5px 14px #3762ea38}
     .portal-animated-logo .logo-word{display:block;flex:0 0 auto;max-width:0;margin-left:0;overflow:hidden;opacity:0;white-space:nowrap;transform:translateX(-2px);animation:scholaro-word-cycle 10s ease-in-out infinite both}
-    .landing-nav .portal-animated-logo{width:138px;flex:0 0 138px;animation:none}
-    .app .portal-animated-logo{width:108px;flex-basis:108px;animation:none}
+    .landing-nav .portal-animated-logo,.landing-footer .portal-animated-logo{width:180px;flex-basis:180px;animation:none}
+    .landing-nav .portal-animated-logo .logo-word,.landing-footer .portal-animated-logo .logo-word,.app .portal-animated-logo .logo-word{max-width:140px;margin-left:4px;opacity:1;transform:none}
+    .app .portal-animated-logo{width:180px;flex-basis:180px;animation:none}
     .app .school-switcher strong{max-width:300px;overflow:visible;overflow-wrap:anywhere;text-overflow:clip;white-space:normal;animation:none;transition:none}
-    @keyframes scholaro-logo-cycle{0%,12%,82%,100%{width:38px;flex-basis:38px}29%,65%{width:138px;flex-basis:138px}}
-    @keyframes scholaro-word-cycle{0%,12%,82%,100%{max-width:0;margin-left:0;opacity:0;transform:translateX(-2px)}29%,65%{max-width:90px;margin-left:4px;opacity:1;transform:translateX(0)}}
+    @keyframes scholaro-logo-cycle{0%,12%,82%,100%{width:38px;flex-basis:38px}29%,65%{width:180px;flex-basis:180px}}
+    @keyframes scholaro-word-cycle{0%,12%,82%,100%{max-width:0;margin-left:0;opacity:0;transform:translateX(-2px)}29%,65%{max-width:140px;margin-left:4px;opacity:1;transform:translateX(0)}}
     .school-switcher{display:flex;align-items:center;gap:11px;min-width:0;max-width:300px}
     .school-header-mark{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;overflow:hidden;border:1px solid #e3e8f1;border-radius:13px;background:linear-gradient(135deg,var(--brand),var(--accent));box-shadow:0 5px 14px #20304d14;color:#fff;font-size:15px;font-weight:850}
     .school-header-mark[hidden],.school-header-mark img[hidden],.school-header-initials[hidden]{display:none}
@@ -442,17 +443,6 @@
     .profile-badge.context{color:#4d6477}
     .profile-security-note{position:relative;z-index:1;display:flex;align-items:center;gap:7px;margin-left:auto;padding:8px 10px;border:1px solid #d6e8df;border-radius:10px;background:#ffffffb8;color:#437362;font-size:9px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
     .profile-security-dot{width:7px;height:7px;border-radius:50%;background:#20a77a;box-shadow:0 0 0 3px #20a77a1c}
-    .portal-view-loading{position:fixed;inset:0;z-index:18;display:grid;place-items:center;padding:20px;background:#14213a66;backdrop-filter:blur(3px)}
-    .portal-view-loading[hidden]{display:none}
-    .portal-view-loading-card{display:grid;justify-items:center;gap:11px;min-width:230px;padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 18px 50px #12203b35;color:var(--ink);text-align:center}
-    .portal-view-loading-card span:last-child{color:var(--muted);font-size:12px}
-    .portal-view-loading-spinner{width:30px;height:30px;border:3px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:portal-view-spin .8s linear infinite}
-    .portal-view-loading.is-background-refresh{inset:90px 18px auto auto;display:block;padding:0;background:transparent;backdrop-filter:none;pointer-events:none}
-    .portal-view-loading.is-background-refresh .portal-view-loading-card{display:flex;align-items:center;gap:10px;min-width:0;padding:11px 14px;text-align:left}
-    .portal-view-loading.is-background-refresh .portal-view-loading-spinner{width:18px;height:18px;flex:0 0 18px}
-    .portal-view-loading.is-background-refresh[hidden]{display:none}
-    @keyframes portal-view-spin{to{transform:rotate(360deg)}}
-    @media(prefers-reduced-motion:reduce){.portal-view-loading-spinner{animation:none}}
     .profile-section{min-width:0;padding:19px 20px;border:1px solid #e3e8f0;border-radius:15px;background:#fff}
     .profile-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
     .profile-section-heading h3{margin:4px 0 0;color:#25344c;font-size:15px;letter-spacing:-.02em}
@@ -691,6 +681,12 @@
     #loginScreen.login-screen:not(.portal-mode).landing-night-mode .landing-footer>small,
     #loginScreen.login-screen:not(.portal-mode).landing-night-mode .landing-footer-links a,
     #loginScreen.login-screen:not(.portal-mode).landing-night-mode .landing-footer .marketing-legal{color:#fff}
+    #loginScreen.login-screen:not(.portal-mode).landing-night-mode .landing-dropdown a:hover,
+    #loginScreen.login-screen:not(.portal-mode).landing-night-mode .landing-dropdown a:focus-visible{background:#25354b;color:#70e1c0}
+    #loginScreen.login-screen:not(.portal-mode).landing-night-mode .landing-menu-more>summary{color:#d5deeb}
+    #loginScreen.login-screen:not(.portal-mode).landing-night-mode .landing-menu-more>summary:hover,
+    #loginScreen.login-screen:not(.portal-mode).landing-night-mode .landing-menu-more>summary:focus-visible,
+    #loginScreen.login-screen:not(.portal-mode).landing-night-mode .landing-menu-more[open]>summary{color:#70e1c0}
     #loginScreen.login-screen:not(.portal-mode).landing-night-mode .marketing-panel>.eyebrow{background:#172337;border-color:#304058;color:#fff!important}
     #loginScreen.login-screen:not(.portal-mode).landing-night-mode .landing-icon,
     #loginScreen.login-screen:not(.portal-mode).landing-night-mode .product-mark,
@@ -1365,7 +1361,7 @@
       </div>
     </div>
     <header class="landing-nav">
-      <a class="landing-brand portal-animated-logo" href="#landingTop" aria-label="Clasten"><img class="logo-image" data-scholaro-logo alt="" aria-hidden="true"><span class="logo-word" aria-hidden="true">lasten</span></a>
+      <a class="landing-brand portal-animated-logo" href="#landingTop" aria-label="Clasten EDU"><img class="logo-image" data-scholaro-logo alt="" aria-hidden="true"><span class="logo-word" aria-hidden="true">lasten EDU</span></a>
       <nav class="landing-links" aria-label="Main navigation">
         <details class="landing-menu"><summary>Company</summary><div class="landing-dropdown"><a href="#about">About Clasten</a><a href="#faq">FAQ</a></div></details>
         <details class="landing-menu"><summary>Products</summary><div class="landing-dropdown landing-product-menu">
@@ -1519,7 +1515,7 @@
       </div>
     </section>
     <section class="landing-cta" id="contact"><div><span class="eyebrow">Ready when you are</span><h2>Give your school a clearer way forward.</h2><p>Start your free trial and set up a workspace for your school.</p></div><button type="button" class="landing-start" data-landing-auth="trial">Start a school trial <span aria-hidden="true">→</span></button></section>
-    <footer class="landing-footer"><a class="landing-brand portal-animated-logo" href="#landingTop" aria-label="Clasten"><img class="logo-image" data-scholaro-logo alt="" aria-hidden="true"><span class="logo-word" aria-hidden="true">lasten</span></a><p>School operations, made clearer.</p><div class="landing-footer-links"><a href="#about">About</a><a href="#products">Products</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#terms-acceptance" data-open-terms="terms">Terms of Service</a><a href="#terms-privacy" data-open-terms="privacy">Privacy</a><a href="#terms-refunds" data-open-terms="refunds">Refunds</a><a href="mailto:jayomoluwa@gmail.com">jayomoluwa@gmail.com</a></div><small>© Clasten. All rights reserved.</small></footer>
+    <footer class="landing-footer"><a class="landing-brand portal-animated-logo" href="#landingTop" aria-label="Clasten EDU"><img class="logo-image" data-scholaro-logo alt="" aria-hidden="true"><span class="logo-word" aria-hidden="true">lasten EDU</span></a><p>School operations, made clearer.</p><div class="landing-footer-links"><a href="#about">About</a><a href="#products">Products</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="#terms-acceptance" data-open-terms="terms">Terms of Service</a><a href="#terms-privacy" data-open-terms="privacy">Privacy</a><a href="#terms-refunds" data-open-terms="refunds">Refunds</a><a href="mailto:jayomoluwa@gmail.com">jayomoluwa@gmail.com</a></div><small>© Clasten EDU. All rights reserved.</small></footer>
     <a class="landing-whatsapp" href="https://wa.me/2349151947366?text=Hello%20Clasten%2C%20I%20would%20like%20to%20learn%20more." target="_blank" rel="noopener noreferrer" aria-label="Chat with Clasten on WhatsApp" title="Chat with Clasten on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 11.7a8.2 8.2 0 0 1-12.1 7.2L3 20l1.2-4.6a8.2 8.2 0 1 1 16-3.7Z"/><path d="M8.2 7.7c.3-.4.8-.3 1.1.1l1 1.4c.2.3.2.7-.1 1l-.5.6c.6 1.2 1.6 2.2 2.8 2.8l.6-.6c.3-.3.7-.3 1-.1l1.4.9c.4.3.5.7.2 1.1-.5.7-1.3 1-2.1.8-3-.8-5.5-3.2-6.2-6.2-.2-.7.1-1.3.8-1.8Z"/></svg></a>
   </div>
   <dialog class="google-signup-dialog" id="googleSignupDialog" aria-labelledby="signupHeading">
@@ -1541,7 +1537,7 @@
     <div class="announcement-ticker" id="announcementTicker" role="region" aria-label="School announcements" hidden><div class="announcement-ticker-track" id="announcementTickerTrack"></div></div>
     <header class="topbar">
       <button class="icon-btn menu-toggle" id="menuToggle" aria-label="Open menu">&#9776;</button>
-      <div class="logo portal-animated-logo" role="img" aria-label="Clasten"><img class="logo-image" data-scholaro-logo alt="" aria-hidden="true"><span class="logo-word" aria-hidden="true">lasten</span></div>
+      <div class="logo portal-animated-logo" role="img" aria-label="Clasten EDU"><img class="logo-image" data-scholaro-logo alt="" aria-hidden="true"><span class="logo-word" aria-hidden="true">lasten EDU</span></div>
       <div class="school-switcher"><div class="school-header-copy"><strong id="schoolName">Your School</strong><span class="school-switcher-label">Workspace</span></div></div>
       <div class="top-actions">
         <button class="icon-btn app-back-button" id="appBackButton" type="button" aria-label="No previous page" title="No previous page" disabled>&#8592;</button>
@@ -1571,7 +1567,6 @@
       <details class="nav-section" id="employeeNavGroup" hidden><summary>My Work</summary><button data-view="employeeLeave" id="employeeLeaveNav" hidden>Leave requests</button><button class="grade-access" data-view="gradeEntry" id="gradeAccessNav" hidden>Grade entry</button><button class="finance-access" data-view="fees" id="financeAccessNav" hidden>Finance</button></details>
       <details class="nav-section" id="parentNavGroup" hidden><summary>My Family</summary><button data-view="parentConnect" id="parentConnectNav" hidden>Family overview</button><button data-view="parentConnect" id="parentAttendanceNav" hidden>Attendance history</button><button class="parent-fee-access" data-view="parentFees" id="parentFeesNav" hidden>Fees &amp; receipts</button><button class="parent-access" data-view="parentReportCards" id="parentReportCardsNav" hidden>Report cards</button></details>
     </nav>
-    <div class="portal-view-loading" id="portalViewLoading" hidden role="status" aria-live="polite" aria-busy="true"><div class="portal-view-loading-card"><span class="portal-view-loading-spinner" aria-hidden="true"></span><strong id="portalViewLoadingTitle">Loading page...</strong></div></div>
     <main class="content">
       <section class="view active" id="dashboard"><div class="page-head"><div><div class="eyebrow">Overview</div><h1>Good morning, school admin</h1><p>A clear view of your school, ready for your first records.</p></div><div class="actions"><button class="secondary admin-only" id="copyPortalLink" type="button">Copy school portal link</button><button class="secondary admin-only" id="copyApplicationLink" type="button">Copy application link</button><button class="secondary admin-only" data-modal="invite">+ Invite team</button><button class="primary admin-only" data-modal="student">+ Add student</button></div></div><div class="grid stats"><div class="card stat"><span class="stat-icon">S</span><div class="stat-label">Total students</div><div class="stat-value" id="studentCount">0</div><div class="stat-note" id="studentCountNote">No records yet</div></div><div class="card stat"><span class="stat-icon">E</span><div class="stat-label">Employees</div><div class="stat-value" id="employeeCount">0</div><div class="stat-note" id="employeeCountNote">Build your team</div></div><div class="card stat"><span class="stat-icon">P</span><div class="stat-label">Parents</div><div class="stat-value" id="parentCount">0</div><div class="stat-note" id="parentCountNote">No records yet</div></div><div class="card stat"><span class="stat-icon">&#8358;</span><div class="stat-label">Fees collected</div><div class="stat-value" id="dashboardFeesCollected">NGN 0</div><div class="stat-note" id="dashboardFeesNote">No payments recorded</div></div></div><div class="grid dashboard-grid"><div class="card section-card"><div class="section-title"><h2>Recent activity</h2><a data-view-link="reports">View reports</a></div><div class="empty" id="dashboardActivity"><div><span class="empty-icon">&#8226;</span><strong>Your activity feed is empty</strong>Add students, employees, or payments to see updates here.</div></div></div><div class="card section-card"><div class="section-title"><h2>Today</h2><a data-view-link="calendar">Open calendar</a></div><div class="empty" id="dashboardToday"><div><span class="empty-icon">&#8226;</span><strong>Nothing scheduled</strong>Plan your first school event.</div></div></div></div><div class="card section-card" id="teacherTimetablePanel" hidden><div class="section-title"><div><h2>My timetable</h2><p>Your assigned lessons, refreshed automatically.</p></div></div><div class="table-card"><table><thead><tr><th>Day</th><th>Time</th><th>Class</th><th>Subject</th><th>Room</th></tr></thead><tbody id="teacherTimetableRows"><tr><td class="empty-row" colspan="5">No lessons assigned yet.</td></tr></tbody></table></div></div></section>
       <section class="view student-access" id="studentPortal">
@@ -2288,7 +2283,7 @@
     }
     function publicWorkflowMessage(title,message){const result=$("#publicWorkflowResult");result.hidden=false;result.innerHTML=`<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>`}
     const applicationInputFields={firstName:"appFirstName",middleName:"appMiddleName",lastName:"appLastName",preferredName:"appPreferredName",dob:"appDob",gender:"appGender",nationality:"appNationality",previousSchool:"appPreviousSchool",className:"appClassName",campusId:"appCampusId",entryTerm:"appEntryTerm",guardianName:"appGuardianName",relationship:"appRelationship",guardianEmail:"appGuardianEmail",phone:"appPhone",alternatePhone:"appAlternatePhone",occupation:"appOccupation",address:"appAddress",emergencyContact:"appEmergencyContact",emergencyPhone:"appEmergencyPhone",medicalConditions:"appMedicalConditions",specialNeeds:"appSpecialNeeds",documents:"appDocuments"};
-    async function initializeAdmissionsPublicRoute(){if(!isAdmissionsPublicRoute)return;const screen=$("#loginScreen");screen.classList.add("portal-mode","public-flow");$("#publicWorkflow").hidden=false;$("#authSwitch")?.setAttribute("hidden","");$("#loginForm").hidden=true;["signupForm","verifyForm","resetRequestForm","resetCompleteForm"].forEach(id=>$("#"+id).hidden=true);$("#portalBranding").hidden=false;$("#sessionRestoreStatus").hidden=true;const schoolCode=(pageParams.get("apply")||pageParams.get("placement")||pageParams.get("activate")||"").trim();let school;try{const portal=await publicApiRequest("schoolPortal",{schoolCode});school=portal.school;if(!school?.schoolCode)throw new Error("This school application link could not be verified.");if(/^#[0-9a-f]{6}$/i.test(school.brandColor||""))applySchoolBrandColor(school.brandColor);$("#portalSchoolName").textContent=school.schoolName||"School";$("#portalSchoolMark").textContent=Array.from((school.schoolName||"School").trim())[0]?.toUpperCase()||"S";if(typeof school.logo==="string"&&school.logo.startsWith("data:image/")){$("#portalSchoolLogo").src=school.logo;$("#portalSchoolLogo").hidden=false;$("#portalSchoolMark").hidden=true}if(typeof school.backgroundImage==="string"&&school.backgroundImage.startsWith("data:image/")){$("#landingBackground").src=school.backgroundImage;screen.classList.add("has-portal-background")}document.title=`${school.schoolName||"School"} Admissions | Clasten`}catch(error){publicWorkflowMessage("School link unavailable",error.message);return}
+    async function initializeAdmissionsPublicRoute(){if(!isAdmissionsPublicRoute)return;const screen=$("#loginScreen");screen.classList.add("portal-mode","public-flow");$("#publicWorkflow").hidden=false;$("#authSwitch")?.setAttribute("hidden","");$("#loginForm").hidden=true;["signupForm","verifyForm","resetRequestForm","resetCompleteForm"].forEach(id=>$("#"+id).hidden=true);$("#portalBranding").hidden=false;$("#sessionRestoreStatus").hidden=true;const schoolCode=(pageParams.get("apply")||pageParams.get("placement")||pageParams.get("activate")||"").trim();let school;try{const portal=await publicApiRequest("schoolPortal",{schoolCode});school=portal.school;if(!school?.schoolCode)throw new Error("This school application link could not be verified.");if(/^#[0-9a-f]{6}$/i.test(school.brandColor||""))applySchoolBrandColor(school.brandColor);    $("#portalSchoolName").textContent=school.schoolName||"School";$("#portalSchoolMark").textContent=Array.from((school.schoolName||"School").trim())[0]?.toUpperCase()||"S";if(typeof school.logo==="string"&&school.logo.startsWith("data:image/")){$("#portalSchoolLogo").src=school.logo;$("#portalSchoolLogo").hidden=false;$("#portalSchoolMark").hidden=true}if(typeof school.backgroundImage==="string"&&school.backgroundImage.startsWith("data:image/")){$("#landingBackground").src=school.backgroundImage;screen.classList.add("has-portal-background")}document.title=`${school.schoolName||"School"} Admissions | Clasten EDU`}catch(error){publicWorkflowMessage("School link unavailable",error.message);return}
       const publicCampuses=Array.isArray(school.campuses)&&school.campuses.length?school.campuses:[{id:"campus-default",name:"Main campus"}],campusSelect=$("#appCampusId");campusSelect.innerHTML=publicCampuses.map(campus=>`<option value="${escapeHtml(campus.id)}">${escapeHtml(campus.name||"Campus")}</option>`).join("");campusSelect.value=String(publicCampuses[0].id||"campus-default");$("#appCampusField").hidden=publicCampuses.length<2;
       const applicationCode=pageParams.get("apply"),placementCode=pageParams.get("placement"),employeeActivationCode=pageParams.get("type")==="employee"?pageParams.get("activate"):"",activationCode=employeeActivationCode?"":pageParams.get("activate");
       if(applicationCode){$("#publicApplicationForm").hidden=false;$("#publicApplicationHeading").textContent=`Apply to ${school.schoolName}`;$("#publicApplicationForm").addEventListener("submit",async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent="Submitting...";$("#publicApplicationStatus").textContent="Submitting your application securely...";try{const application=Object.fromEntries(Object.entries(applicationInputFields).map(([key,id])=>[key,$("#"+id).value.trim()]));const result=await publicApiRequest("submitApplication",{schoolCode:applicationCode,application});form.hidden=true;publicWorkflowMessage("Application submitted",`Your application reference is ${result.reference}. We sent a confirmation email to ${application.guardianEmail}. Keep the reference for future enquiries.${result.emailWarning?` ${result.emailWarning}`:""}`)}catch(error){$("#publicApplicationStatus").textContent=error.message}finally{button.disabled=false;button.textContent="Submit application"}})}
@@ -2298,7 +2293,7 @@
         try{
           const result=await publicApiRequest("getPlacementOffer",{schoolCode:placementCode,reference:pageParams.get("ref"),token:pageParams.get("token")}),offer=result.application;
           $("#placementOfferSchool").textContent=`${result.schoolName} offered a placement. Review the details below.`;
-          $("#placementOfferDetails").innerHTML=`<div class="application-detail-grid"><div class="application-detail"><small>Application reference</small>${escapeHtml(offer.reference)}</div><div class="application-detail"><small>Student</small>${escapeHtml(offer.studentName)}</div><div class="application-detail"><small>Offered class</small>${escapeHtml(offer.className)}</div><div class="application-detail"><small>Entry term</small>${escapeHtml(offer.term)}</div>${offer.startDate?`<div class="application-detail"><small>Proposed start date</small>${escapeHtml(offer.startDate)}</div>`:""}</div>`;
+          $("#placementOfferDetails").innerHTML=`<div class="application-detail-grid"><div class="application-detail"><small>Application reference</small>${escapeHtml(offer.reference)}</div><div class="application-detail"><small>Student</small>${escapeHtml(offer.studentName)}</div><div class="application-detail"><small>Offered class</small>${escapeHtml(offer.className)}</div><div class="application-detail"><small>Entry term</small>${escapeHtml(offer.term)}</div>${offer.startDate?`<div class="application-detail"><small>Proposed start date</small>${escapeHtml(formatDateOnlyDisplay(offer.startDate))}</div>`:""}</div>`;
           $("#placementOfferStatus").textContent="An administrator will be notified after you accept or decline.";
           ["acceptPlacement","declinePlacement"].forEach(id=>$("#"+id).addEventListener("click",async event=>{
             const button=event.currentTarget,decision=id==="acceptPlacement"?"accept":"decline";
@@ -2326,7 +2321,7 @@
       try{
         const result=await publicApiRequest("schoolPortal",{schoolCode}),school=result.school;
         if(!school?.schoolCode)throw new Error("This campus administrator invitation link could not be verified.");
-        $("#portalSchoolName").textContent=school.schoolName||"School";$("#portalSchoolMark").textContent=Array.from((school.schoolName||"School").trim())[0]?.toUpperCase()||"S";document.title=`${school.schoolName||"School"} Portal | Clasten`;
+        $("#portalSchoolName").textContent=school.schoolName||"School";$("#portalSchoolMark").textContent=Array.from((school.schoolName||"School").trim())[0]?.toUpperCase()||"S";document.title=`${school.schoolName||"School"} Portal | Clasten EDU`;
         if(/^#[0-9a-f]{6}$/i.test(school.brandColor||""))applySchoolBrandColor(school.brandColor);
         $("#campusAdminActivationForm").hidden=false;
         $("#campusAdminActivationForm").addEventListener("submit",async event=>{
@@ -2344,7 +2339,7 @@
         });
       }catch(error){publicWorkflowMessage("Invitation link unavailable",error.message)}
     };
-    async function initializeSchoolPortal(){if(!portalSchoolCode)return;const screen=$("#loginScreen"),schoolInput=$("#loginSchoolCode"),campusPortal=Boolean(campusLoginCode);if(campusPortal){currentUser=null;sessionStorage.removeItem("scholaroCurrentUser");sessionStorage.removeItem("scholaroAuthToken");sessionStorage.removeItem("scholaroActiveView");screen.classList.remove("restoring-session");$("#sessionRestoreStatus").hidden=true;schoolInput.required=false;schoolInput.closest(".field").hidden=true;$("#loginForm button[type=submit]").textContent="Verify account"}screen.classList.add("portal-mode");screen.classList.toggle("campus-portal-mode",campusPortal);$("#portalBranding").hidden=false;schoolInput.value=portalSchoolCode;schoolInput.readOnly=true;$("#loginHeading").textContent=campusPortal?"Campus administrator sign in":"School sign in";$("#loginDescription").textContent=campusPortal?"Verify your administrator account to continue.":"Sign in to your school's secure workspace.";$("#portalBranding p").textContent=campusPortal?"Secure sign-in for campus administrators":"Secure sign-in for school families and staff";try{const result=await apiRequest("schoolPortal",{schoolCode:portalSchoolCode}),school=result.school;if(!school?.schoolCode||!school.schoolName)throw new Error("This school portal could not be verified. Check the link or contact your school.");if(/^#[0-9a-f]{6}$/i.test(school.brandColor||""))applySchoolBrandColor(school.brandColor);schoolInput.value=school.schoolCode;$("#portalSchoolName").textContent=school.schoolName;$("#portalSchoolMark").textContent=Array.from(school.schoolName.trim())[0]?.toUpperCase()||"S";if(typeof school.logo==="string"&&school.logo.startsWith("data:image/")){$("#portalSchoolLogo").src=school.logo;$("#portalSchoolLogo").hidden=false;$("#portalSchoolMark").hidden=true}if(typeof school.backgroundImage==="string"&&school.backgroundImage.startsWith("data:image/")){$("#landingBackground").src=school.backgroundImage;screen.classList.add("has-portal-background")}$("#loginHeading").textContent=campusPortal?`${school.schoolName} campus administrator sign in`:`Welcome to ${school.schoolName}`;document.title=campusPortal?`${school.schoolName} Campus Admin | Clasten`:`${school.schoolName} Portal | Clasten`}catch(error){$("#portalSchoolName").textContent=campusPortal?"Campus Administrator Sign In":"School Portal";$("#loginStatus").textContent=error.message;console.error(`Could not load school portal ${portalSchoolCode}: ${error.message}`)}}
+    async function initializeSchoolPortal(){if(!portalSchoolCode)return;const screen=$("#loginScreen"),schoolInput=$("#loginSchoolCode"),campusPortal=Boolean(campusLoginCode);if(campusPortal){currentUser=null;sessionStorage.removeItem("scholaroCurrentUser");sessionStorage.removeItem("scholaroAuthToken");sessionStorage.removeItem("scholaroActiveView");screen.classList.remove("restoring-session");$("#sessionRestoreStatus").hidden=true;schoolInput.required=false;schoolInput.closest(".field").hidden=true;$("#loginForm button[type=submit]").textContent="Verify account"}screen.classList.add("portal-mode");screen.classList.toggle("campus-portal-mode",campusPortal);$("#portalBranding").hidden=false;schoolInput.value=portalSchoolCode;schoolInput.readOnly=true;$("#loginHeading").textContent=campusPortal?"Campus administrator sign in":"School sign in";$("#loginDescription").textContent=campusPortal?"Verify your administrator account to continue.":"Sign in to your school's secure workspace.";$("#portalBranding p").textContent=campusPortal?"Secure sign-in for campus administrators":"Secure sign-in for school families and staff";try{const result=await apiRequest("schoolPortal",{schoolCode:portalSchoolCode}),school=result.school;if(!school?.schoolCode||!school.schoolName)throw new Error("This school portal could not be verified. Check the link or contact your school.");if(/^#[0-9a-f]{6}$/i.test(school.brandColor||""))applySchoolBrandColor(school.brandColor);schoolInput.value=school.schoolCode;$("#portalSchoolName").textContent=school.schoolName;$("#portalSchoolMark").textContent=Array.from(school.schoolName.trim())[0]?.toUpperCase()||"S";if(typeof school.logo==="string"&&school.logo.startsWith("data:image/")){$("#portalSchoolLogo").src=school.logo;$("#portalSchoolLogo").hidden=false;$("#portalSchoolMark").hidden=true}if(typeof school.backgroundImage==="string"&&school.backgroundImage.startsWith("data:image/")){$("#landingBackground").src=school.backgroundImage;screen.classList.add("has-portal-background")}$("#loginHeading").textContent=campusPortal?`${school.schoolName} campus administrator sign in`:`Welcome to ${school.schoolName}`    ;document.title=campusPortal?`${school.schoolName} Campus Admin | Clasten EDU`:`${school.schoolName} Portal | Clasten EDU`    }catch(error){$("#portalSchoolName").textContent=campusPortal?"Campus Administrator Sign In":"School Portal";$("#loginStatus").textContent=error.message;console.error(`Could not load school portal ${portalSchoolCode}: ${error.message}`)}}
     function isLocalLoopbackAppUrl(url){const hostname=String(url.hostname||"").replace(/^\[|\]$/g,"").toLowerCase();return url.protocol==="http:"&&["localhost","127.0.0.1","::1"].includes(hostname)}
     function schoolPortalUrl(){const code=String(currentUser?.tenantId||currentUser?.schoolCode||"").trim();if(currentUser?.schoolSlug){const baseUrl=new URL(publicAppBaseUrl());if(isLocalLoopbackAppUrl(baseUrl)){const basePath=baseUrl.pathname.replace(/\/+$/,"");baseUrl.pathname=/\/index\.html$/i.test(basePath)?basePath:`${basePath}/index.html`;baseUrl.search="";baseUrl.hash="";baseUrl.searchParams.set("school",currentUser.schoolSlug);return baseUrl.href}return new URL(encodeURIComponent(currentUser.schoolSlug),baseUrl).href}if(!code)throw new Error("Your school code is unavailable. Sign in again, then copy the portal link.");const url=new URL(location.href);url.search="";url.hash="";url.searchParams.set("school",code);return url.href}
     async function copyApplicationLink(){try{const url=admissionsPublicUrl("apply");try{await navigator.clipboard.writeText(url);toast("Parent application link copied. Share it with prospective families.")}catch(error){await promptInApp({title:"Copy parent application link",message:"Clipboard access is unavailable. The link is selected below; copy it and share it with prospective families.",label:"Parent application link",value:url,confirmLabel:"Done",readOnly:true})}}catch(error){toast(error.message)}}
@@ -2435,7 +2430,6 @@
       if(!result.records||typeof result.records!=="object")throw new Error("The school server returned no school records.");
       moduleAccess=result.moduleAccess&&typeof result.moduleAccess==="object"?result.moduleAccess:{};
       recordTypes.forEach(type=>data[type]=Array.isArray(result.records[type])?result.records[type]:[]);
-      recordTypes.forEach(type=>warmPortalRecordTypes.add(type));
       if(user?.role==="admin"&&Array.isArray(result.campuses)){
         schoolCampuses=result.campuses;
         if(recordTypes.includes("campus"))data.campus=Array.isArray(result.records.campus)?result.records.campus:result.campuses;
@@ -2952,7 +2946,7 @@
         await apiRequest("saveRecord",{actor:currentUser,type:modalType,record,...(account?{user:account,...(editingOriginalEmail?{previousEmail:editingOriginalEmail}:{})}:{})});
         if(account){const safeAccount={...account};delete safeAccount.password;const accountIndex=users.findIndex(user=>String(user.email||"").toLowerCase()===String(editingOriginalEmail||record.email).toLowerCase());if(accountIndex>=0)users[accountIndex]=safeAccount;else users.push(safeAccount)}
         const recordIndex=data[modalType].findIndex(item=>String(item.id)===String(record.id));if(recordIndex>=0)data[modalType][recordIndex]=record;else data[modalType].push(record);
-        persist();renderData();renderOperationalData();renderDashboardTotals();renderModuleWorkspaces();renderDashboardModuleSummary();closeModal();toast(`${forms[modalType].title.replace("Add ","")} ${existing||attendanceMatch?"updated":"saved"} to the school database.`);
+        persist();renderData();renderOperationalData();renderDashboardTotals();renderModuleWorkspaces();renderDashboardModuleSummary();closeModal();toast(`${forms[modalType].title.replace("Add ","")} ${existing||attendanceMatch?"updated":"saved"}.`);
       }catch(error){toast(error.message)}
     },true);
     document.addEventListener("submit",event=>{if(event.target.id!=="recordForm"||modalType!=="attendance"||currentUser?.role!=="employee")return;event.preventDefault();event.stopImmediatePropagation();const button=event.target.querySelector('button[type="submit"]');button.disabled=true;(async()=>{if(!/teacher/i.test(currentUser.jobRole||""))throw new Error("Only assigned teachers can record attendance.");const record={};forms.attendance.fields.forEach(field=>record[field[0]]=value(field[0]));const existing=(data.attendance||[]).find(item=>String(item.studentId)===String(record.studentId)&&String(item.date)===String(record.date));record.id=existing?.id||`attendance-${Date.now()}`;const result=await apiRequest("saveRecord",{actor:currentUser,type:"attendance",record});if(existing){Object.assign(existing,record)}else data.attendance.push(record);persist();renderOperationalData();renderDashboardTotals();renderEmployeeDashboard();closeModal();toast(result.notificationWarning|| (existing?"Student attendance updated.":"Student attendance saved."))})().catch(error=>toast(error.message)).finally(()=>button.disabled=false)},true);
@@ -2983,7 +2977,6 @@
     $("#recordForm").addEventListener("submit",async e=>{if(!APP_SCRIPT_URL||modalType!=="announcement")return;e.preventDefault();e.stopImmediatePropagation();try{const target=$("#audience").value,selected=$("#recipient").value;let recipient=selected;if(selected){const [type,index]=selected.split(":");const targetRecord=data[type]?.[Number(index)];recipient=type==="student"?targetRecord?.studentId:targetRecord?.email||selected}const result=await apiRequest("announcement",{sender:currentUser,audience:target,recipient,subject:value("subject"),message:value("message"),sendDate:value("sendDate"),sendTime:value("sendTime"),actionView:value("actionView")});if(result.message){const index=messages.findIndex(item=>String(item.id)===String(result.message.id));if(index>=0)messages[index]=result.message;else messages.push(result.message);persist();renderInbox()}await syncRemoteMessages();closeModal();toast(result.notificationWarning||`Announcement sent by email to ${Number(result.emailSent||0)} user${Number(result.emailSent||0)===1?"":"s"}.`)}catch(error){const button=$("#recordForm button[type='submit']");button.dataset.saveState="";button.textContent=button.dataset.saveLabel||"Send message";button.disabled=false;button.removeAttribute("aria-busy");delete button.dataset.saveLabel;$("#closeModal").disabled=false;$("#cancelModal").disabled=false;toast(error.message)}},true);
     $("#recordForm").addEventListener("submit",e=>{if(APP_SCRIPT_URL||modalType!=="parentPayment")return;e.preventDefault();e.stopImmediatePropagation();toast("Online fee payments require a connection to the school server.")},true);
     let clientRecordScope="",sessionExpirationTimer=null;
-    const warmPortalViews=new Set(),warmPortalRecordTypes=new Set();
     function scheduleSessionExpiry(expiresAt){
       if(sessionExpirationTimer)clearTimeout(sessionExpirationTimer);
       const expiry=Number(expiresAt);
@@ -2992,7 +2985,6 @@
     }
     function clearSensitiveClientState(){
       Object.keys(data).forEach(type=>{if(Array.isArray(data[type]))data[type].length=0});
-      warmPortalViews.clear();warmPortalRecordTypes.clear();
       studentPortalData=null;studentPortalAccounts=[];studentPortalSettings={enabled:false,levels:{},modules:{}};moduleAccess={};
       users.length=0;messages.length=0;
       Object.keys(readNotifications).forEach(key=>delete readNotifications[key]);
@@ -3553,7 +3545,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
     });
     document.addEventListener("click",async event=>{const paymentButton=event.target.closest("[data-fee-payment-invoice]");if(paymentButton){openModal("fee");const select=$("#formFields #invoiceId");select.value=paymentButton.dataset.feePaymentInvoice;select.dispatchEvent(new Event("change"));return}const receiptButton=event.target.closest("[data-payment-receipt]");if(receiptButton){const payment=(data.fee||[]).find(item=>String(item.id)===receiptButton.dataset.paymentReceipt);if(payment)openPaymentReceipt(payment);return}const reconcileButton=event.target.closest("[data-reconcile-payment]");if(reconcileButton){const paymentId=reconcileButton.dataset.reconcilePayment,select=[...document.querySelectorAll("[data-reconcile-invoice]")].find(item=>item.dataset.reconcileInvoice===paymentId);if(!select?.value){toast("Select an invoice for this student and fee type.");return}reconcileButton.disabled=true;try{const result=await apiRequest("reconcileFeePayment",{paymentId,invoiceId:select.value});if(result.payment){const paymentIndex=data.fee.findIndex(item=>String(item.id)===String(result.payment.id));if(paymentIndex>=0)data.fee[paymentIndex]={...data.fee[paymentIndex],...result.payment}}if(result.invoice){const invoiceIndex=data.feeInvoice.findIndex(item=>String(item.id)===String(result.invoice.id));if(invoiceIndex>=0)data.feeInvoice[invoiceIndex]={...data.feeInvoice[invoiceIndex],...result.invoice}}persist();renderOperationalData();renderDashboardTotals();toast("Payment reconciled to the invoice.")}catch(error){toast(error.message);reconcileButton.disabled=false}}});
     $("#formFields").addEventListener("input",event=>{if(["student","application"].includes(modalType)&&event.target.id==="dob")$("#formFields #age").value=calculateStudentAge(event.target.value)});$("#formFields").addEventListener("change",event=>{if(["student","application"].includes(modalType)&&event.target.id==="dob")$("#formFields #age").value=calculateStudentAge(event.target.value)});
-    function closeModal(){const button=$("#recordForm button[type='submit']");if(button.dataset.saveState==="saving"){button.dataset.saveState="saved";button.textContent=button.dataset.saveLabel==="Send message"?"Sent":"Saved";button.removeAttribute("aria-busy");setTimeout(()=>{if(button.dataset.saveState!=="saved")return;button.dataset.saveState="";button.textContent=button.dataset.saveLabel||"Save record";button.disabled=false;delete button.dataset.saveLabel;$("#closeModal").disabled=false;$("#cancelModal").disabled=false;closeModal()},700);return}$("#modalBackdrop").classList.remove("open");document.body.style.overflow="";editingRecordId="";editingOriginalEmail=""}
+    function closeModal(){const button=$("#recordForm button[type='submit']");if(button.dataset.saveState==="optimistic"){button.dataset.saveState="";button.textContent=button.dataset.saveLabel||"Save record";button.disabled=false;button.removeAttribute("aria-busy");delete button.dataset.saveLabel;$("#closeModal").disabled=false;$("#cancelModal").disabled=false}else if(button.dataset.saveState==="saving"){button.dataset.saveState="saved";button.textContent=button.dataset.saveLabel==="Send message"?"Sent":"Saved";button.removeAttribute("aria-busy");setTimeout(()=>{if(button.dataset.saveState!=="saved")return;button.dataset.saveState="";button.textContent=button.dataset.saveLabel||"Save record";button.disabled=false;delete button.dataset.saveLabel;$("#closeModal").disabled=false;$("#cancelModal").disabled=false;closeModal()},700);return}$("#modalBackdrop").classList.remove("open");document.body.style.overflow="";editingRecordId="";editingOriginalEmail=""}
     $$("[data-modal]").forEach(b=>b.addEventListener("click",()=>openModal(b.dataset.modal)));$("#closeModal").addEventListener("click",closeModal);$("#cancelModal").addEventListener("click",closeModal);$("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop"&&$("#recordForm button[type='submit']").dataset.saveState!=="saving")closeModal()});
     function value(id){const field=$("#formFields #"+id)||$("#"+id);if(id==="role"&&modalType==="employee"&&field?.value==="Other")return $("#formFields #customRole")?.value.trim()||"";if(field?.type==="tel")return phoneValue(field);return field?.closest(".password-wrap")?field.value:field?.value.trim()||""}
     function readFile(file,maxDimension=320){return new Promise((resolve,reject)=>{if(!file){resolve("");return}const reader=new FileReader();reader.onerror=()=>reject(new Error("Could not read the image."));reader.onload=()=>{const image=new Image();image.onerror=()=>reject(new Error("Could not decode the image."));image.onload=()=>{try{const maxDataUrlLength=45000,canvas=document.createElement("canvas"),scale=Math.min(1,maxDimension/Math.max(image.naturalWidth,image.naturalHeight));canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));const context=canvas.getContext("2d");if(!context)throw new Error("Image compression is unavailable in this browser.");context.drawImage(image,0,0,canvas.width,canvas.height);for(let attempt=0;attempt<6;attempt++){const quality=[.72,.6,.48,.4,.34,.3][attempt],compressed=canvas.toDataURL("image/jpeg",quality);if(compressed.length<=maxDataUrlLength){resolve(compressed);return}canvas.width=Math.max(1,Math.round(canvas.width*.8));canvas.height=Math.max(1,Math.round(canvas.height*.8));context.drawImage(image,0,0,canvas.width,canvas.height)}reject(new Error("This image is too detailed to save. Choose a smaller image."))}catch(error){reject(error)}};image.src=reader.result};reader.readAsDataURL(file)})}
@@ -3748,7 +3740,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
     document.addEventListener("click",async event=>{const button=event.target.closest("[data-employee-invite]");if(!button)return;const employee=(data.employee||[]).find(record=>String(record.id)===button.dataset.employeeInvite);if(!employee)return;button.disabled=true;try{const result=await apiRequest("inviteEmployee",{employeeId:employee.id,publicUrl:admissionsBaseUrl()});Object.assign(employee,result.record||{});persist();renderData();toast(result.notificationWarning||"Employee invitation sent. They can set their password from the email link.")}catch(error){button.disabled=false;toast(error.message)}});
     let reviewingApplicationReference="";
     function applicationHistoryItems(record){let history=[];try{history=Array.isArray(record.activityHistory)?record.activityHistory:JSON.parse(record.activityHistory||"[]")}catch(error){console.warn(`Could not read application history for ${record.reference}: ${error.message}`)}return history}
-    function openApplicationReview(reference){const record=(data.application||[]).find(item=>String(item.reference)===String(reference));if(!record){toast("Application not found. Refresh the application list and try again.");return}reviewingApplicationReference=record.reference;$("#applicationReviewSubtitle").textContent=`${record.reference} · ${record.status||"Submitted"}`;const details=[["Student",`${record.firstName||""} ${record.middleName||""} ${record.lastName||""}`],["Date of birth",record.dob],["Gender",record.gender],["Nationality",record.nationality],["Previous school",record.previousSchool],["Applying for",record.className],["Entry term",record.entryTerm],["Parent / guardian",record.guardianName],["Relationship",record.relationship],["Email",record.guardianEmail],["Phone",record.phone],["Alternate phone",record.alternatePhone],["Address",record.address],["Occupation",record.occupation],["Emergency contact",record.emergencyContact],["Emergency phone",record.emergencyPhone],["Medical conditions",record.medicalConditions],["Learning needs",record.specialNeeds],["Documents / information",record.documents]].filter(([,value])=>value);$("#applicationDetails").innerHTML=details.map(([label,value])=>`<div class="application-detail"><small>${escapeHtml(label)}</small>${escapeHtml(value)}</div>`).join("");$("#reviewPlacementClass").value=record.placementClass||record.className||"";$("#reviewPlacementTerm").value=record.placementTerm||record.entryTerm||"";$("#reviewStartDate").value=record.placementStartDate||"";$("#reviewDecision").value=record.status==="Placement Offered"?"Placement Offered":record.status==="Rejected"?"Rejected":"Under Review";$("#reviewNotes").value=record.reviewNotes||"";$("#applicationHistory").innerHTML=applicationHistoryItems(record).map(item=>`<div class="application-history-item"><strong>${escapeHtml(item.event||"Update")}</strong><span>${escapeHtml(item.details||"")}</span><small>${escapeHtml(item.actor||"System")} · ${escapeHtml(item.at?new Date(item.at).toLocaleString():"")}</small></div>`).join("")||'<p>No activity recorded yet.</p>';const terminal=["Placement Accepted","Placement Declined","Enrolled"].includes(record.status);$("#reviewDecision").disabled=terminal;$("#reviewPlacementClass").disabled=terminal;$("#reviewPlacementTerm").disabled=terminal;$("#reviewStartDate").disabled=terminal;$("#reviewNotes").disabled=terminal;$("#applicationReviewForm button[type=submit]").hidden=terminal;const active=record.dashboardStatus==="Active"||(data.parent||[]).some(parent=>parent.id===record.parentRecordId&&parent.dashboardStatus==="Active");$("#sendParentInvitation").hidden=!(record.status==="Placement Accepted"&&record.recordsCreated&&!active);$("#sendParentInvitation").textContent=record.invitationStatus==="Failed"?"Retry dashboard invitation":"Send dashboard invitation";$("#applicationReviewStatus").textContent="";$("#applicationReviewModal").classList.add("open");document.body.style.overflow="hidden"}
+    function openApplicationReview(reference){const record=(data.application||[]).find(item=>String(item.reference)===String(reference));if(!record){toast("Application not found. Refresh the application list and try again.");return}reviewingApplicationReference=record.reference;$("#applicationReviewSubtitle").textContent=`${record.reference} · ${record.status||"Submitted"}`;const details=[["Student",`${record.firstName||""} ${record.middleName||""} ${record.lastName||""}`],["Date of birth",formatDateOnlyDisplay(record.dob)],["Gender",record.gender],["Nationality",record.nationality],["Previous school",record.previousSchool],["Applying for",record.className],["Entry term",record.entryTerm],["Parent / guardian",record.guardianName],["Relationship",record.relationship],["Email",record.guardianEmail],["Phone",record.phone],["Alternate phone",record.alternatePhone],["Address",record.address],["Occupation",record.occupation],["Emergency contact",record.emergencyContact],["Emergency phone",record.emergencyPhone],["Medical conditions",record.medicalConditions],["Learning needs",record.specialNeeds],["Documents / information",record.documents]].filter(([,value])=>value);$("#applicationDetails").innerHTML=details.map(([label,value])=>`<div class="application-detail"><small>${escapeHtml(label)}</small>${escapeHtml(value)}</div>`).join("");$("#reviewPlacementClass").value=record.placementClass||record.className||"";$("#reviewPlacementTerm").value=record.placementTerm||record.entryTerm||"";$("#reviewStartDate").value=record.placementStartDate||"";$("#reviewDecision").value=record.status==="Placement Offered"?"Placement Offered":record.status==="Rejected"?"Rejected":"Under Review";$("#reviewNotes").value=record.reviewNotes||"";$("#applicationHistory").innerHTML=applicationHistoryItems(record).map(item=>`<div class="application-history-item"><strong>${escapeHtml(item.event||"Update")}</strong><span>${escapeHtml(item.details||"")}</span><small>${escapeHtml(item.actor||"System")} · ${escapeHtml(item.at?new Date(item.at).toLocaleString():"")}</small></div>`).join("")||'<p>No activity recorded yet.</p>';const terminal=["Placement Accepted","Placement Declined","Enrolled"].includes(record.status);$("#reviewDecision").disabled=terminal;$("#reviewPlacementClass").disabled=terminal;$("#reviewPlacementTerm").disabled=terminal;$("#reviewStartDate").disabled=terminal;$("#reviewNotes").disabled=terminal;$("#applicationReviewForm button[type=submit]").hidden=terminal;const active=record.dashboardStatus==="Active"||(data.parent||[]).some(parent=>parent.id===record.parentRecordId&&parent.dashboardStatus==="Active");$("#sendParentInvitation").hidden=!(record.status==="Placement Accepted"&&record.recordsCreated&&!active);$("#sendParentInvitation").textContent=record.invitationStatus==="Failed"?"Retry dashboard invitation":"Send dashboard invitation";$("#applicationReviewStatus").textContent="";$("#applicationReviewModal").classList.add("open");document.body.style.overflow="hidden"}
     function closeApplicationReview(){reviewingApplicationReference="";$("#applicationReviewModal").classList.remove("open");document.body.style.overflow=""}
     $("#closeApplicationReview").addEventListener("click",closeApplicationReview);$("#cancelApplicationReview").addEventListener("click",closeApplicationReview);$("#applicationReviewModal").addEventListener("click",event=>{if(event.target.id==="applicationReviewModal")closeApplicationReview()});
     function updateLocalApplication(application){if(!application)return;const index=data.application.findIndex(item=>String(item.id||item.reference)===String(application.id||application.reference));if(index>=0)data.application[index]={...data.application[index],...application};else data.application.push(application);persist();renderApplications();renderAdmissionsSummary()}
@@ -3909,6 +3901,14 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
     data.gradeEntry=Array.isArray(data.gradeEntry)?data.gradeEntry:[];
     data.campus=Array.isArray(data.campus)?data.campus:[];
     data.campus.forEach(campus=>{if(campus&&Object.prototype.hasOwnProperty.call(campus,"campusPin"))delete campus.campusPin});
+    const dateOnlyDisplayFields=new Set(["dob","joinedAt","borrowedAt","dueAt","returnedAt","requestedAt","maintenanceDate","nextServiceDate","attendanceDate","visitDate","incidentAt","submittedAt","startDate","endDate","inspectionDate","effectiveDate","periodStart","periodEnd","transactionDate","date"]);
+    function formatDateOnlyDisplay(value){
+      const text=String(value??"").trim();
+      if(!text)return"";
+      const parsed=new Date(/^\d{4}-\d{2}-\d{2}$/.test(text)?`${text}T12:00:00Z`:text);
+      if(!Number.isFinite(parsed.getTime()))return text;
+      return new Intl.DateTimeFormat("en-NG",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Lagos"}).format(parsed);
+    }
     function escapeHtml(text){return String(text??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]))}
     function renderOperationalData(){const academicList=$("#academicList");if(academicList)academicList.innerHTML=data.academic.length?data.academic.map((record,index)=>`<div class="inbox-item"><div><strong>${escapeHtml(record.name||"Academic item")}</strong><span>${escapeHtml(`${record.itemType||"Academic item"}${record.code?" · "+record.code:""}${record.description?" · "+record.description:""}`)}</span></div>${currentUser?.role==="admin"&&record.id?`<div class="record-actions"><button class="secondary" data-record-action="edit" data-record-type="academic" data-record-index="${index}">Edit</button><button class="secondary" data-record-action="delete" data-record-type="academic" data-record-index="${index}">Delete</button></div>`:""}</div>`).join(""):'<div class="empty"><div><strong>No academic setup</strong>Add your first class to begin.</div></div>';const paymentList=$("#feeRecordsPanel");if(paymentList)paymentList.innerHTML=data.fee.length?data.fee.map((record,index)=>`<div class="inbox-item"><div><strong>${escapeHtml(record.student||"Fee payment")}</strong><span>NGN ${Number(record.amount||0).toLocaleString("en-NG")} · ${escapeHtml(record.paidFor||"Payment")}${record.date?" · "+escapeHtml(record.date):record.paymentDate?" · "+escapeHtml(record.paymentDate):""}${record.method?" · "+escapeHtml(record.method):record.paymentMethod?" · "+escapeHtml(record.paymentMethod):""}</span></div>${currentUser?.role==="admin"&&record.id?`<div class="record-actions"><button class="secondary" data-record-action="delete" data-record-type="fee" data-record-index="${index}">Delete</button></div>`:""}</div>`).join(""):'<div class="empty"><div><span class="empty-icon">&#8358;</span><strong>No fee payments</strong>Record your first payment to build the ledger.</div></div>';const calendar=$("#calendarGrid");let eventList=$("#calendarEventList");if(calendar&&!eventList){calendar.insertAdjacentHTML("afterend",'<div class="record-list" id="calendarEventList"></div>');eventList=$("#calendarEventList")}if(eventList)eventList.innerHTML=data.event.length?data.event.map((event,index)=>`<div class="inbox-item"><div><strong>${escapeHtml(event.title||"School event")}</strong><span>${escapeHtml(event.date||"")}${event.time?" · "+escapeHtml(event.time):""}${event.type?" · "+escapeHtml(event.type):""}</span></div>${currentUser?.role==="admin"&&event.id?`<div class="record-actions"><button class="secondary" data-record-action="edit" data-record-type="event" data-record-index="${index}">Edit</button><button class="secondary" data-record-action="delete" data-record-type="event" data-record-index="${index}">Delete</button></div>`:""}</div>`).join(""):'<div class="empty"><div><strong>No events scheduled</strong>Add an event to see it listed here.</div></div>';renderCalendar()}
     function renderFeePlans(){const body=$("#feePlanRows");if(!body)return;const plans=data.feePlan||[];body.innerHTML=plans.length?plans.map((record,index)=>{const active=record.active!==false&&String(record.active||"Active").toLowerCase()!=="inactive";return `<tr><td><strong>${escapeHtml(record.name||"Fee")}</strong></td><td>NGN ${Number(record.amount||0).toLocaleString("en-NG")}</td><td>${escapeHtml(record.description||"—")}</td><td><span class="pill">${active?"Active":"Inactive"}</span></td><td>${currentUser?.role==="admin"?`<button class="secondary" data-record-action="edit" data-record-type="feePlan" data-record-index="${index}">Edit</button> <button class="secondary" data-record-action="delete" data-record-type="feePlan" data-record-index="${index}">Delete</button>`:"—"}</td></tr>`}).join(""):'<tr><td class="empty-row" colspan="5">No fee types yet. Add the fees parents can pay.</td></tr>'}
@@ -4324,7 +4324,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
     document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&currentUser&&APP_SCRIPT_URL)refreshSchoolRecords().catch(error=>toast(`Could not refresh live school records: ${error.message}`))});
     setInterval(()=>{if(currentUser)renderAttendanceGrid()},60000);
     $("#deletionBtn").addEventListener("click",async()=>{if(!currentUser)return;const confirmed=await confirmInApp({title:"Request school data deletion?",message:"This opens an email request to Clasten support. The school account and its spreadsheet will not be deleted automatically.",confirmLabel:"Continue to email"});if(!confirmed)return;location.href=`mailto:jayomoluwa@gmail.com?subject=${encodeURIComponent("School data deletion request")}&body=${encodeURIComponent(`Please contact me about deleting the Clasten data for ${currentUser.schoolName} (${currentUser.tenantId}). Administrator: ${currentUser.email}.`)}`});
-    function openPdfDocument(title,columns,rows){const popup=window.open("","_blank");if(!popup){toast("Allow pop-ups to create and print the PDF.");return}const tableRows=rows.map(row=>`<tr>${row.map(cell=>`<td>${escapeHtml(cell??"—")}</td>`).join("")}</tr>`).join("");popup.document.open();popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>@page{size:A4 landscape;margin:14mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#18212f;margin:0}h1{font-size:22px;margin:0 0 6px}p{color:#566174;margin:0 0 18px}.print-table{width:100%;border-collapse:collapse;table-layout:fixed}.print-table th,.print-table td{border:1px solid #cbd2dc;padding:7px;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}.print-table th{background:#edf1f7;text-align:left}.print-table tr{break-inside:avoid}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(currentUser?.schoolName||"School")} · Generated ${escapeHtml(new Date().toLocaleString())} · Login credentials and profile image data are excluded.</p><table class="print-table"><thead><tr>${columns.map(column=>`<th>${escapeHtml(column)}</th>`).join("")}</tr></thead><tbody>${tableRows||`<tr><td colspan="${columns.length}">No records to include.</td></tr>`}</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script><\/body></html>`);popup.document.close();toast("PDF print window opened. Choose Save as PDF in the print dialog.")}function reportRows(){return [...data.student.map(record=>["Student",`${record.firstName||""} ${record.lastName||""}`.trim(),record.studentId,record.className,record.dob,"",record.guardian]),...data.employee.map(record=>["Employee",record.name,record.email,`${record.role||""} ${record.department||""}`.trim(),record.startDate,"",record.phone]),...data.parent.map(record=>["Parent",record.name,record.email,record.relationship,"","",record.phone]),...data.application.map(record=>["Application",`${record.firstName||""} ${record.lastName||""}`.trim(),"",record.className,record.dob,"",record.guardianEmail]),...data.attendance.map(record=>["Attendance",record.studentName||"Legacy class entry",record.studentId||"",record.className,record.date,"",record.status||`Present: ${record.present||0}; Absent: ${record.absent||0}`]),...data.fee.map(record=>["Fee payment",record.student||record.studentName||"",record.studentId||"",record.method,record.date||record.paymentDate,record.amount,record.reference||record.paidFor]),...data.event.map(record=>["Event",record.title,"",record.date||"",record.type,"",record.notes])]}function downloadReportPdf(){openPdfDocument("Clasten School Report",["Record type","Name / student","ID / email","Class / role","Date","Amount (NGN)","Details"],reportRows())}function downloadBackupPdf(){const safe=value=>Array.isArray(value)?value.map(safe):value&&typeof value==="object"?Object.fromEntries(Object.entries(value).filter(([key])=>!["password","passwordHash","passwordSalt","authToken","passport","profilePicture"].includes(key)).map(([key,item])=>[key,safe(item)])):value;const categories={...safe(data),messages:safe(messages)},rows=[];Object.entries(categories).forEach(([type,records])=>{if(!Array.isArray(records))return;records.forEach((record,index)=>rows.push([type,`Record ${index+1}`,JSON.stringify(record)]))});openPdfDocument("Clasten Data Backup",["Category","Record","Saved fields"],rows)}const reportButton=$("#exportBtn"),backupButton=$("#backupBtn");reportButton.replaceWith(reportButton.cloneNode(true));backupButton.replaceWith(backupButton.cloneNode(true));$("#exportBtn").addEventListener("click",downloadReportPdf);$("#backupBtn").addEventListener("click",downloadBackupPdf);
+    function openPdfDocument(title,columns,rows){const popup=window.open("","_blank");if(!popup){toast("Allow pop-ups to create and print the PDF.");return}const tableRows=rows.map(row=>`<tr>${row.map(cell=>`<td>${escapeHtml(cell??"—")}</td>`).join("")}</tr>`).join("");popup.document.open();popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>@page{size:A4 landscape;margin:14mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#18212f;margin:0}h1{font-size:22px;margin:0 0 6px}p{color:#566174;margin:0 0 18px}.print-table{width:100%;border-collapse:collapse;table-layout:fixed}.print-table th,.print-table td{border:1px solid #cbd2dc;padding:7px;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap}.print-table th{background:#edf1f7;text-align:left}.print-table tr{break-inside:avoid}@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}</style></head><body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(currentUser?.schoolName||"School")} · Generated ${escapeHtml(new Date().toLocaleString())} · Login credentials and profile image data are excluded.</p><table class="print-table"><thead><tr>${columns.map(column=>`<th>${escapeHtml(column)}</th>`).join("")}</tr></thead><tbody>${tableRows||`<tr><td colspan="${columns.length}">No records to include.</td></tr>`}</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script><\/body></html>`);popup.document.close();toast("PDF print window opened. Choose Save as PDF in the print dialog.")}function reportRows(){return [...data.student.map(record=>["Student",`${record.firstName||""} ${record.lastName||""}`.trim(),record.studentId,record.className,record.dob,"",record.guardian]),...data.employee.map(record=>["Employee",record.name,record.email,`${record.role||""} ${record.department||""}`.trim(),record.startDate,"",record.phone]),...data.parent.map(record=>["Parent",record.name,record.email,record.relationship,"","",record.phone]),...data.application.map(record=>["Application",`${record.firstName||""} ${record.lastName||""}`.trim(),"",record.className,record.dob,"",record.guardianEmail]),...data.attendance.map(record=>["Attendance",record.studentName||"Legacy class entry",record.studentId||"",record.className,record.date,"",record.status||`Present: ${record.present||0}; Absent: ${record.absent||0}`]),...data.fee.map(record=>["Fee payment",record.student||record.studentName||"",record.studentId||"",record.method,record.date||record.paymentDate,record.amount,record.reference||record.paidFor]),...data.event.map(record=>["Event",record.title,"",record.date||"",record.type,"",record.notes])]}function downloadReportPdf(){openPdfDocument("Clasten EDU School Report",["Record type","Name / student","ID / email","Class / role","Date","Amount (NGN)","Details"],reportRows())}function downloadBackupPdf(){const safe=value=>Array.isArray(value)?value.map(safe):value&&typeof value==="object"?Object.fromEntries(Object.entries(value).filter(([key])=>!["password","passwordHash","passwordSalt","authToken","passport","profilePicture"].includes(key)).map(([key,item])=>[key,safe(item)])):value;const categories={...safe(data),messages:safe(messages)},rows=[];Object.entries(categories).forEach(([type,records])=>{if(!Array.isArray(records))return;records.forEach((record,index)=>rows.push([type,`Record ${index+1}`,JSON.stringify(record)]))});openPdfDocument("Clasten EDU Data Backup",["Category","Record","Saved fields"],rows)}const reportButton=$("#exportBtn"),backupButton=$("#backupBtn");reportButton.replaceWith(reportButton.cloneNode(true));backupButton.replaceWith(backupButton.cloneNode(true));$("#exportBtn").addEventListener("click",downloadReportPdf);$("#backupBtn").addEventListener("click",downloadBackupPdf);
     function currentSchoolYear(){const now=new Date(),year=now.getFullYear();return now.getMonth()>=8?`${year}/${year+1}`:`${year-1}/${year}`}
     function currentSchoolTerm(){const monthIndex=new Date().getMonth();return monthIndex>=8?"First term":monthIndex<=3?"Second term":"Third term"}
     function selectedSchoolPeriod(){return{academicYear:$("#periodYear").value!=="all"?$("#periodYear").value:currentSchoolYear(),term:$("#periodTerm").value!=="all"?$("#periodTerm").value:currentSchoolTerm()}}
@@ -5457,7 +5457,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
       const name=String(schoolName||"School");
       if(/^#[0-9a-f]{6}$/i.test(String(brandColor||"")))applySchoolBrandColor(brandColor);
       $("#portalSchoolName").textContent=name;$("#portalSchoolMark").textContent=Array.from(name.trim())[0]?.toUpperCase()||"S";
-      document.title=`${name} Exam | Clasten`;
+      document.title=`${name} Exam | Clasten EDU`;
     }
     function candidateMessage(message,error=false){const status=$("#candidateLoginStatus");status.textContent=message||"";status.classList.toggle("error",error)}
     function candidateExamMessage(message,error=false){const status=$("#candidateExamStatus");status.textContent=message||"";status.classList.toggle("error",error)}
@@ -6084,7 +6084,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
       if(save)saveIntelligenceFollowUp(save,false).catch(error=>console.error(error));
       else if(resolve)saveIntelligenceFollowUp(resolve,true).catch(error=>console.error(error));
     });
-    let portalNavigationRequest=0,portalNavigationButton=null,portalNavigationLoaderTimer=null;
+    let portalNavigationRequest=0;
     const portalViewLoadPromises=new WeakMap();
     function loadPortalViewData(viewId,user=currentUser){
       if(!user)return Promise.resolve();
@@ -6103,7 +6103,6 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
         if(currentUser!==user)return;
         studentPortalData=result;
         renderStudentPortal();
-        warmPortalViews.add(viewId);
         return;
       }
       const tasks=[];
@@ -6115,11 +6114,9 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
         }));
       }
       const recordTypes=portalRecordTypesForView(viewId,user);
-      let expectedRecordRequestVersion;
       if(recordTypes.length){
-        expectedRecordRequestVersion=schoolRecordsRequestVersion+1;
         tasks.push(loadSchoolRecords(user,null,viewId));
-      }else expectedRecordRequestVersion=++schoolRecordsRequestVersion;
+      }else schoolRecordsRequestVersion++;
       if(viewId==="inbox")tasks.push(syncRemoteMessages());
       else if(viewId==="auditLog")tasks.push(refreshAuditLog());
       else if(viewId==="cbt")tasks.push(refreshCbtWorkspace());
@@ -6128,9 +6125,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
       if(currentUser!==user)return;
       if(viewId==="idCards"){refreshIdCardClassOptions();await loadIdCardRoster()}
       if(viewId==="studentPortalSettings"&&user?.role==="admin")renderStudentPortalSettings();
-      if(schoolRecordsRequestVersion===expectedRecordRequestVersion)warmPortalViews.add(viewId);
     }
-    function hasWarmPortalViewData(viewId){return warmPortalViews.has(viewId)||viewId==="employeeLeave"&&warmPortalRecordTypes.has("employeeLeave")}
     function renderStudentPortal(){
       const payload=studentPortalData?.data,student=payload?.student,settings=studentPortalData?.settings;
       if(!student)return;
@@ -6277,41 +6272,25 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
       try{await apiRequest("markStudentSubmissionReview",{assignmentId:button.dataset.assignment,studentId:button.dataset.student});await loadPortalViewData("studentPortalSettings",currentUser);toast("Submission marked under review.")}
       catch(error){button.disabled=false;button.textContent="Mark under review";toast(error.message)}
     });
-    $("#refreshStudentPortal").addEventListener("click",()=>loadPortalView("studentPortal",$("#refreshStudentPortal")));
-    async function loadPortalView(viewId,button=null){
+    $("#refreshStudentPortal").addEventListener("click",()=>loadPortalView("studentPortal"));
+    async function loadPortalView(viewId){
       if(!currentUser)return;
-      const user=currentUser,request=++portalNavigationRequest,label=button?.textContent.trim()||$("#"+viewId+" .page-head h1")?.textContent.trim()||viewId,loader=$("#portalViewLoading"),showCachedView=hasWarmPortalViewData(viewId);
-      if(portalNavigationLoaderTimer){clearTimeout(portalNavigationLoaderTimer);portalNavigationLoaderTimer=null}
-      if(portalNavigationButton)portalNavigationButton.removeAttribute("aria-busy");
-      portalNavigationButton=button;
-      button?.setAttribute("aria-busy","true");
-      $("#mainNav").setAttribute("aria-busy","true");
+      const user=currentUser,request=++portalNavigationRequest,label=$("#"+viewId+" .page-head h1")?.textContent.trim()||viewId;
       showView(viewId);
-      loader.classList.toggle("is-background-refresh",showCachedView);
-      if(showCachedView){$("#portalViewLoadingTitle").textContent=`Refreshing ${label}...`;loader.hidden=false}
-      else{
-        $("#portalViewLoadingTitle").textContent=`Loading ${label}...`;loader.hidden=true;
-        portalNavigationLoaderTimer=setTimeout(()=>{if(request===portalNavigationRequest)loader.hidden=false},120);
-      }
       try{
         await loadPortalViewData(viewId,user);
         if(request!==portalNavigationRequest||currentUser!==user)return;
       }catch(error){
         if(request===portalNavigationRequest&&currentUser===user)toast(`Could not load ${label}: ${error.message}`);
-      }finally{
-        if(request===portalNavigationRequest){
-          if(portalNavigationLoaderTimer){clearTimeout(portalNavigationLoaderTimer);portalNavigationLoaderTimer=null}
-          loader.hidden=true;loader.classList.remove("is-background-refresh");$("#mainNav").removeAttribute("aria-busy");button?.removeAttribute("aria-busy");portalNavigationButton=null;
-        }
       }
     }
     function loadPortalNavigation(event){
-      const target=event.target.closest("#mainNav button[data-view], [data-view-link], [data-open-message-view]");
+      const target=event.target.closest("#mainNav button[data-view], [data-view-link], [data-dashboard-view], [data-open-message-view]");
       if(!target||!currentUser)return;
-      const viewId=target.dataset.view||target.dataset.viewLink||target.dataset.openMessageView;
+      const viewId=target.dataset.view||target.dataset.viewLink||target.dataset.dashboardView||target.dataset.openMessageView;
       if(!viewId)return;
       event.preventDefault();event.stopImmediatePropagation();
-      loadPortalView(viewId,target);
+      loadPortalView(viewId);
     }
     document.addEventListener("click",loadPortalNavigation,true);
     $("#cbtYear").value=`${new Date().getFullYear()}/${new Date().getFullYear()+1}`;$("#idCardValidFrom").value=new Date().toISOString().slice(0,10);const cardEnd=new Date();cardEnd.setFullYear(cardEnd.getFullYear()+1);$("#idCardValidUntil").value=cardEnd.toISOString().slice(0,10);resetCbtQuestionBank();addCbtQuestion();
@@ -6347,12 +6326,12 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
       if(employee){
         const email=String(currentUser.email||"").trim().toLowerCase();
         const requests=(data.employeeLeave||[]).filter(request=>String(request.employeeEmail||"").trim().toLowerCase()===email).sort((a,b)=>String(b.requestedAt||"").localeCompare(String(a.requestedAt||"")));
-        $("#employeeLeaveRows").innerHTML=requests.length?requests.map(request=>`<tr><td>${escapeHtml(request.startDate||"—")} – ${escapeHtml(request.endDate||"—")}</td><td>${escapeHtml(request.reason||"")}</td><td><span class="pill">${escapeHtml(request.status||"Pending")}</span></td><td>${escapeHtml(request.reviewNotes||"—")}</td></tr>`).join(""):'<tr><td class="empty-row" colspan="4">No leave requests yet.</td></tr>';
+        $("#employeeLeaveRows").innerHTML=requests.length?requests.map(request=>`<tr><td>${escapeHtml(formatDateOnlyDisplay(request.startDate)||"—")} – ${escapeHtml(formatDateOnlyDisplay(request.endDate)||"—")}</td><td>${escapeHtml(request.reason||"")}</td><td><span class="pill">${escapeHtml(request.status||"Pending")}</span></td><td>${escapeHtml(request.reviewNotes||"—")}</td></tr>`).join(""):'<tr><td class="empty-row" colspan="4">No leave requests yet.</td></tr>';
       }
       if(admin){
         const campusId=$("#campusSwitcher")?.value||activeCampusId||"campus-default";
         const requests=(data.employeeLeave||[]).filter(request=>String(request.campusId||"campus-default")===campusId).sort((a,b)=>String(b.requestedAt||"").localeCompare(String(a.requestedAt||"")));
-        $("#employeeLeaveReviewRows").innerHTML=requests.length?requests.map(request=>`<tr><td>${escapeHtml(request.employeeName||request.employeeEmail||"Employee")}</td><td>${escapeHtml(request.startDate||"—")} – ${escapeHtml(request.endDate||"—")}</td><td>${escapeHtml(request.reason||"")}</td><td><span class="pill">${escapeHtml(request.status||"Pending")}</span></td><td>${String(request.status||"")!=="Pending"?"—":`<button class="primary" type="button" data-review-leave="Approved" data-request-id="${escapeHtml(request.id)}">Approve</button> <button class="secondary" type="button" data-review-leave="Declined" data-request-id="${escapeHtml(request.id)}">Decline</button>`}</td></tr>`).join(""):'<tr><td class="empty-row" colspan="5">No leave requests yet.</td></tr>';
+        $("#employeeLeaveReviewRows").innerHTML=requests.length?requests.map(request=>`<tr><td>${escapeHtml(request.employeeName||request.employeeEmail||"Employee")}</td><td>${escapeHtml(formatDateOnlyDisplay(request.startDate)||"—")} – ${escapeHtml(formatDateOnlyDisplay(request.endDate)||"—")}</td><td>${escapeHtml(request.reason||"")}</td><td><span class="pill">${escapeHtml(request.status||"Pending")}</span></td><td>${String(request.status||"")!=="Pending"?"—":`<button class="primary" type="button" data-review-leave="Approved" data-request-id="${escapeHtml(request.id)}">Approve</button> <button class="secondary" type="button" data-review-leave="Declined" data-request-id="${escapeHtml(request.id)}">Decline</button>`}</td></tr>`).join(""):'<tr><td class="empty-row" colspan="5">No leave requests yet.</td></tr>';
       }
     }
     ensureEmployeeLeaveViews();
@@ -6794,6 +6773,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
     }
     function moduleDisplayValue(key,record,field){
       const value=record[field];if(value===undefined||value===null||value==="")return "—";
+      if(dateOnlyDisplayFields.has(field))return formatDateOnlyDisplay(value);
       if(field==="resourceUrl"||field==="trackingUrl")return String(value);
       if(["amount","fineAmount","transportFee","hostelFee","baseSalary","allowances","deductions","cost","grossTotal","deductionsTotal","netTotal","allocatedAmount","spentAmount"].includes(field)&&Number.isFinite(Number(value)))return `NGN ${Number(value).toLocaleString("en-NG")}`;
       if(field==="bookId")return record.bookTitle||value;
@@ -6975,7 +6955,7 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
           screen.classList.remove("portal-mode","campus-portal-mode","public-flow","has-portal-background");
           $("#portalBranding").hidden=true;$("#portalSchoolLogo").hidden=true;$("#portalSchoolLogo").removeAttribute("src");
           schoolInput.value="";schoolInput.readOnly=false;schoolInput.required=true;
-          $("#loginStatus").textContent="";document.title="Clasten - School Management";
+          $("#loginStatus").textContent="";document.title="Clasten EDU - School Management";
           return;
         }
         $("#loginScreen").classList.add("portal-mode");
@@ -6984,6 +6964,68 @@ ZW|Zimbabwe|263`.split("\n").map(line=>{const[code,name,dial]=line.split("|");re
         $("#loginStatus").textContent=error.message;
         console.error(`Could not resolve school portal link ${pathSchoolSlug}: ${error.message}`);
       }
+    };
+    const optimisticRecordTypes=new Set(schoolRecordTypes.filter(type=>!["campus","followUp","studentAssignment","learningMaterial"].includes(type)));
+    const apiRequestOptimisticBase=apiRequest;
+    const optimisticRecordMutationVersions=new Map();
+    function copySchoolRecord(record){return record?JSON.parse(JSON.stringify(record)):null}
+    function renderOptimisticRecordChanges(){
+      renderData();renderOperationalData();renderDashboardTotals();renderModuleWorkspaces();renderDashboardModuleSummary();renderParentReportCards();
+      if(data.gradeScale)renderGradeScales();
+      if(data.gradeEntry)renderGradeEntryRows();
+    }
+    apiRequest=async function(action,payload={}){
+      const type=String(payload.type||""),record=payload.record;
+      if(!["saveRecord","deleteRecord"].includes(action)||!optimisticRecordTypes.has(type)||!Array.isArray(data[type])||!currentUser||!sessionStorage.getItem("scholaroAuthToken")){
+        return apiRequestOptimisticBase(action,payload);
+      }
+      const recordId=String(action==="saveRecord"?record?.id||"":payload.id||"");
+      if(!recordId)return apiRequestOptimisticBase(action,payload);
+      const backendRequest=apiRequestOptimisticBase(action,payload),records=data[type];
+      const recordIndex=records.findIndex(item=>String(item.id)===recordId);
+      const previousRecord=recordIndex>=0?copySchoolRecord(records[recordIndex]):null;
+      const userAtStart=currentUser,authTokenAtStart=sessionStorage.getItem("scholaroAuthToken")||"";
+      const mutationKey=[userAtStart.tenantId||userAtStart.schoolCode,userAtStart.email,type,recordId].map(value=>String(value||"").toLowerCase()).join("|");
+      const mutationVersion=(optimisticRecordMutationVersions.get(mutationKey)||0)+1;
+      optimisticRecordMutationVersions.set(mutationKey,mutationVersion);
+      const accountEmails=new Set([previousRecord?.email,record?.email,payload.previousEmail].map(value=>String(value||"").trim().toLowerCase()).filter(Boolean));
+      const previousAccounts=["employee","parent"].includes(type)?users.filter(user=>accountEmails.has(String(user.email||"").trim().toLowerCase())).map(copySchoolRecord):[];
+      if(action==="saveRecord"){
+        const optimisticRecord=copySchoolRecord(record);
+        if(recordIndex>=0)records[recordIndex]=optimisticRecord;else records.push(optimisticRecord);
+        const saveButton=$("#recordForm button[type='submit']");
+        if(saveButton.dataset.saveState==="saving"){
+          saveButton.dataset.saveState="optimistic";saveButton.textContent="Saved";saveButton.disabled=false;saveButton.removeAttribute("aria-busy");
+          $("#closeModal").disabled=false;$("#cancelModal").disabled=false;
+        }
+      }else if(recordIndex>=0)records.splice(recordIndex,1);
+      schoolRecordsRequestVersion++;
+      renderOptimisticRecordChanges();
+      backendRequest.then(result=>{
+        if(currentUser!==userAtStart||(sessionStorage.getItem("scholaroAuthToken")||"")!==authTokenAtStart)return;
+        if(optimisticRecordMutationVersions.get(mutationKey)!==mutationVersion)return;
+        if(action==="saveRecord"&&result.record){
+          const canonicalRecord=copySchoolRecord(result.record),canonicalId=String(canonicalRecord.id||recordId),currentIndex=records.findIndex(item=>String(item.id)===recordId||String(item.id)===canonicalId);
+          if(currentIndex>=0)records[currentIndex]=canonicalRecord;else records.push(canonicalRecord);
+        }
+        optimisticRecordMutationVersions.delete(mutationKey);
+        if(result.notificationWarning)toast(result.notificationWarning);
+        renderOptimisticRecordChanges();
+      },error=>{
+        if(currentUser!==userAtStart||(sessionStorage.getItem("scholaroAuthToken")||"")!==authTokenAtStart)return;
+        if(optimisticRecordMutationVersions.get(mutationKey)!==mutationVersion)return;
+        const currentIndex=records.findIndex(item=>String(item.id)===recordId);
+        if(previousRecord){if(currentIndex>=0)records[currentIndex]=previousRecord;else records.push(previousRecord)}
+        else if(currentIndex>=0)records.splice(currentIndex,1);
+        if(["employee","parent"].includes(type)){
+          users.splice(0,users.length,...users.filter(user=>!accountEmails.has(String(user.email||"").trim().toLowerCase())));
+          users.push(...previousAccounts);
+        }
+        optimisticRecordMutationVersions.delete(mutationKey);
+        renderOptimisticRecordChanges();
+        toast(`Your ${type} change was reverted because it could not be saved: ${error.message}`);
+      });
+      return action==="saveRecord"?{ok:true,record:copySchoolRecord(record)}:{ok:true};
     };
     initializeHeaderClock();
     const buttonFeedbackTimers=new WeakMap();
