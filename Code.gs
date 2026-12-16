@@ -262,7 +262,7 @@ const STUDENT_PORTAL_FILE_MIME_EXTENSIONS = {
   "application/vnd.openxmlformats-officedocument.presentationml.presentation": ["pptx"],
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ["xlsx"]
 };
-const TERMS_VERSION = "scholaro-terms-v4";
+const TERMS_VERSION = "clasten-edu-terms-v4";
 const SCHOOL_DATA_EDIT_NOTICE = "Manage school records through Clasten. Changes made directly in Google Sheets will not synchronize with Clasten.";
 let requestSpreadsheetId = "";
 let requestSpreadsheetCache = new Map();
@@ -722,17 +722,14 @@ function setup() {
     properties.setProperty("MASTER_SPREADSHEET_ID", registryId);
   }
   const registry = openSpreadsheetById_(registryId);
-  ensureHeadersIn_(registry, TENANTS, [
+  const tenantsSheet = ensureHeadersIn_(registry, TENANTS, [
     "tenantId", "schoolName", "schoolCode", "schoolSlug", "spreadsheetId", "adminEmail",
     "plan", "billingPeriod", "subscriptionStatus", "trialEndsAt", "paidThrough",
     "createdAt", "portalLogo", "schoolProfilePicture", "portalBackgroundImage", "brandColor", "brandingSetupCompleted",
     "termsVersion", "termsAcceptedAt"
   ]);
-  ensureHeadersIn_(registry, SUBSCRIPTION_PAYMENTS, [
-    "reference", "schoolCode", "adminEmail", "plan", "billingPeriod",
-    "amountNaira", "currency", "paidAt", "paidThrough", "paymentChannel",
-    "ownerEmailStatus", "scholaroEmailStatus", "annualDiscountApplied"
-  ]);
+  migrateLegacyTermsVersion_(tenantsSheet);
+  subscriptionPaymentsSheet_();
   ensureHeadersIn_(registry, CONTACT_MESSAGES, [
     "submittedAt", "name", "email", "subject", "message", "emailStatus"
   ]);
@@ -742,7 +739,58 @@ function setup() {
     "currentPage", "message", "emailStatus"
   ]);
   const legacySpreadsheet = SpreadsheetApp.getActive();
-  SYSTEM_SHEETS.forEach(name => ensureHeadersIn_(legacySpreadsheet, name, ["message"]));
+  if (legacySpreadsheet) {
+    SYSTEM_SHEETS.forEach(name => ensureHeadersIn_(legacySpreadsheet, name, ["message"]));
+  }
+}
+
+function migrateLegacyTermsVersion_(sheet) {
+  const lastRow = sheet.getLastRow();
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
+  const termsColumn = headers.indexOf("termsVersion") + 1;
+  if (termsColumn < 1 || lastRow < 2) return 0;
+  const range = sheet.getRange(2, termsColumn, lastRow - 1, 1);
+  const values = range.getValues();
+  let migrated = 0;
+  values.forEach(row => {
+    if (String(row[0] || "").trim() !== "scholaro-terms-v4") return;
+    row[0] = TERMS_VERSION;
+    migrated += 1;
+  });
+  if (migrated) {
+    range.setValues(values);
+    console.log(`Updated ${migrated} legacy terms-version value(s) to ${TERMS_VERSION}.`);
+  }
+  return migrated;
+}
+
+function migrateLegacySubscriptionStatusHeader_(sheet) {
+  const lastColumn = sheet.getLastColumn();
+  if (!lastColumn) return;
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(value => String(value).trim());
+  const legacyColumn = headers.indexOf("scholaroEmailStatus");
+  if (legacyColumn < 0) return;
+  const clastenColumn = headers.indexOf("clastenEmailStatus");
+  if (clastenColumn < 0) {
+    sheet.getRange(1, legacyColumn + 1).setValue("clastenEmailStatus");
+    return;
+  }
+  const lastRow = sheet.getLastRow();
+  if (lastRow > 1) {
+    const oldValues = sheet.getRange(2, legacyColumn + 1, lastRow - 1, 1).getValues();
+    const newRange = sheet.getRange(2, clastenColumn + 1, lastRow - 1, 1);
+    const newValues = newRange.getValues();
+    oldValues.forEach((row, index) => {
+      const oldStatus = String(row[0] || "").trim();
+      const newStatus = String(newValues[index][0] || "").trim();
+      if (oldStatus && newStatus && oldStatus !== newStatus) {
+        throw new Error(`Conflicting subscription email statuses on row ${index + 2}; resolve them before renaming the legacy column.`);
+      }
+      if (!newStatus && oldStatus) newValues[index][0] = row[0];
+    });
+    newRange.setValues(newValues);
+  }
+  sheet.deleteColumn(legacyColumn + 1);
 }
 
 function authorizeMailService() {
@@ -2735,6 +2783,7 @@ function supportEmailAddress_() {
   const properties = PropertiesService.getScriptProperties();
   return String(
     properties.getProperty("ADMIN_EMAIL") ||
+    properties.getProperty("CLASTEN_BILLING_EMAIL") ||
     properties.getProperty("SCHOLARO_BILLING_EMAIL") ||
     "jayomoluwa@gmail.com"
   ).trim().toLowerCase();
@@ -12461,10 +12510,13 @@ function planSupportsFeature_(plan, feature) {
 function subscriptionPaymentsSheet_() {
   const registryId = String(PropertiesService.getScriptProperties().getProperty("MASTER_SPREADSHEET_ID") || "");
   if (!registryId) throw new Error("Run setup() to configure the school registry.");
-  return ensureHeadersIn_(openSpreadsheetById_(registryId), SUBSCRIPTION_PAYMENTS, [
+  const registry = openSpreadsheetById_(registryId);
+  const existingSheet = registry.getSheetByName(SUBSCRIPTION_PAYMENTS);
+  if (existingSheet) migrateLegacySubscriptionStatusHeader_(existingSheet);
+  return ensureHeadersIn_(registry, SUBSCRIPTION_PAYMENTS, [
     "reference", "schoolCode", "adminEmail", "plan", "billingPeriod",
     "amountNaira", "currency", "paidAt", "paidThrough", "paymentChannel",
-    "ownerEmailStatus", "scholaroEmailStatus", "annualDiscountApplied"
+    "ownerEmailStatus", "clastenEmailStatus", "annualDiscountApplied"
   ]);
 }
 
@@ -12492,8 +12544,12 @@ function startSubscription_(body, tenantId) {
   const properties = PropertiesService.getScriptProperties();
   const secret = String(properties.getProperty("PAYSTACK_SECRET_KEY") || "");
   if (!secret) throw new Error("Subscription checkout is not configured. Contact Clasten support.");
-  const scholaroBillingEmail = String(properties.getProperty("SCHOLARO_BILLING_EMAIL") || "").trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(scholaroBillingEmail)) {
+  const clastenBillingEmail = String(
+    properties.getProperty("CLASTEN_BILLING_EMAIL") ||
+    properties.getProperty("SCHOLARO_BILLING_EMAIL") ||
+    ""
+  ).trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clastenBillingEmail)) {
     throw new Error("Subscription payment notifications are not configured. Contact Clasten support.");
   }
   const planId = String(body.plan || "").toLowerCase();
@@ -12679,7 +12735,7 @@ function verifySubscriptionPayment_(reference, tenantId) {
       amountNaira: Number(result.data.amount) / 100, currency: result.data.currency,
       paidAt: result.data.paid_at || new Date(), paidThrough: start,
       paymentChannel: result.data.channel || "",
-      ownerEmailStatus: "Pending", scholaroEmailStatus: "Pending",
+      ownerEmailStatus: "Pending", clastenEmailStatus: "Pending",
       annualDiscountApplied: pending.annualDiscountApplied === true
     });
     updateTenant_(tenantId, {
@@ -12721,10 +12777,15 @@ function sendSubscriptionPaymentNotifications_(billingSheet, payment) {
   );
   if (rowIndex < 1) throw new Error("The subscription payment was saved, but its email receipt row could not be found.");
 
-  const scholaroEmail = String(PropertiesService.getScriptProperties().getProperty("SCHOLARO_BILLING_EMAIL") || "").trim();
+  const properties = PropertiesService.getScriptProperties();
+  const clastenEmail = String(
+    properties.getProperty("CLASTEN_BILLING_EMAIL") ||
+    properties.getProperty("SCHOLARO_BILLING_EMAIL") ||
+    ""
+  ).trim();
   const recipients = [
     { email: String(payment.adminEmail || "").trim(), statusColumn: "ownerEmailStatus", audience: "school" },
-    { email: scholaroEmail, statusColumn: "scholaroEmailStatus", audience: "scholaro" }
+    { email: clastenEmail, statusColumn: "clastenEmailStatus", audience: "clasten" }
   ];
   const emailNotifications = {};
   recipients.forEach(recipient => {
@@ -12735,8 +12796,8 @@ function sendSubscriptionPaymentNotifications_(billingSheet, payment) {
       return;
     }
     if (!recipient.email) {
-      const error = recipient.audience === "scholaro"
-        ? "SCHOLARO_BILLING_EMAIL is not configured in Script Properties."
+      const error = recipient.audience === "clasten"
+        ? "CLASTEN_BILLING_EMAIL is not configured in Script Properties."
         : "The registered school administrator email is missing.";
       setSafeSheetValues_(billingSheet.getRange(rowIndex + 1, statusColumn + 1), [[`Failed: ${error}`]]);
       console.error(`Subscription ${payment.reference}: ${error}`);
@@ -12767,8 +12828,8 @@ function sendSubscriptionReceiptEmail_(recipient, payment, audience) {
   const periodName = ["per_term", "six_months"].includes(payment.billingPeriod) ? "Per term" : "1 year";
   const amount = `${payment.currency || "NGN"} ${Number(payment.amountNaira || 0).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const subject = `Subscription payment confirmed · ${payment.schoolName} · ${payment.reference}`;
-  const heading = audience === "scholaro" ? "A school subscription has been paid" : "Your school subscription is active";
-  const greeting = audience === "scholaro"
+  const heading = audience === "clasten" ? "A school subscription has been paid" : "Your school subscription is active";
+  const greeting = audience === "clasten"
     ? "A verified subscription payment was received. Here are the transaction details for your records."
     : `Hello ${html(payment.schoolName)} team, your Paystack payment is confirmed and your school subscription has been updated.`;
   const rows = [
