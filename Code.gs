@@ -12699,7 +12699,20 @@ function verifySubscriptionPayment_(reference, tenantId) {
     method: "get", headers: { Authorization: `Bearer ${secret}` }, muteHttpExceptions: true
   });
   const result = JSON.parse(response.getContentText());
-  if (response.getResponseCode() >= 300 || !result.status || result.data.status !== "success") {
+  if (response.getResponseCode() >= 300 || !result.status || !result.data) {
+    return { ok: false, error: "Paystack has not confirmed this payment." };
+  }
+  const paymentStatus = String(result.data.status || "").toLowerCase();
+  if (paymentStatus !== "success") {
+    if (["failed", "abandoned", "cancelled", "canceled"].includes(paymentStatus)) {
+      clearAnnualDiscountReservation_(tenantId, pending.annualDiscountReservationToken);
+      cache.remove(`pay:${paymentReference}`);
+      return {
+        ok: true, canceled: true,
+        plan: pending.plan, period: pending.period,
+        message: "Paystack confirms this checkout was canceled or unsuccessful. You can start a new checkout now."
+      };
+    }
     return { ok: false, error: "Paystack has not confirmed this payment." };
   }
   const cachedExpected = Number(pending.amountNaira);

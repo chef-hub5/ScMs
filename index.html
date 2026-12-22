@@ -2937,22 +2937,39 @@
     function renderBillingPrice(){const plan=billingPlans.find(item=>item.id===$("#billingPlan").value),period=$("#billingPeriod").value,discount=Number(plan?.annualDiscountPercent),savings=Number(plan?.annualSavings),isDiscountedAnnual=hasAnnualDiscount(plan,period),summary=$("#billingDiscountSummary");summary.hidden=!isDiscountedAnnual;if(isDiscountedAnnual){$("#billingDiscountBadge").textContent=`${discount}% OFF`;$("#billingRegularTotal").textContent=signupPriceLabel(annualOriginalPrice(plan));$("#billingSavingsAmount").textContent=`−${signupPriceLabel(savings)}`;$("#billingDiscountedTotal").textContent=signupPriceLabel(plan.annualPrice)}if(plan){const amount=period==="per_term"?plan.perTermPrice:plan.annualPrice,periodLabel=period==="per_term"?"per term":"for 1 year",statusSavings=annualSavingsText(plan,period);$("#billingStatus").textContent=amount?`${signupPriceLabel(amount)} ${periodLabel}.${statusSavings?` ${statusSavings}`:""}`:"Pricing for this plan has not been published yet; contact Clasten support."}updateBillingSubmitState()}
     async function refreshBillingQuote(){try{const [result,subscription]=await Promise.all([apiRequest("plans"),apiRequest("subscription")]);if(!Array.isArray(result.plans))throw new Error("The school server returned no subscription plans.");billingPlans=result.plans;Object.assign(currentUser,subscription);sessionStorage.setItem("scholaroCurrentUser",JSON.stringify(currentUser));renderSubscriptionStatus();const pending=requiredPayment&&String(currentUser.subscriptionStatus).toLowerCase()==="pending_payment";$("#billingPlanLabel").textContent=pending?"Change plan type":"Plan";$("#billingPlanHint").hidden=!pending;$("#billingPlan").disabled=false;$("#billingPeriod").disabled=false;renderBillingPlanOptions($("#billingPlan").value);renderBillingPlanDetails(billingPlans.find(item=>item.id===$("#billingPlan").value));renderBillingPrice()}catch(error){$("#billingPlanDescription").textContent=error.message;$("#billingStatus").textContent=error.message}}
     $("#billingPlan").addEventListener("change",()=>{renderBillingPlanDetails(billingPlans.find(item=>item.id===$("#billingPlan").value));renderBillingPrice()});$("#billingPeriod").addEventListener("change",()=>{renderBillingPlanOptions();renderBillingPrice()});
-    $("#billingForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button[type="submit"]');if(isActivePlanSelected()){updateBillingSubmitState();return}button.disabled=true;button.dataset.submitting="true";$("#billingStatus").textContent="Connecting to Paystack...";try{const returnUrl=new URL(location.href);returnUrl.search="";returnUrl.hash="";const result=await apiRequest("startSubscription",{plan:$("#billingPlan").value,period:$("#billingPeriod").value,returnUrl:returnUrl.href});window.location.assign(result.checkoutUrl)}catch(error){$("#billingStatus").textContent=error.message;delete button.dataset.submitting;updateBillingSubmitState()}});
+    $("#billingForm").addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button[type="submit"]');if(isActivePlanSelected()){updateBillingSubmitState();return}button.disabled=true;button.dataset.submitting="true";button.textContent="Opening Paystack...";button.setAttribute("aria-busy","true");$("#billingStatus").textContent="Opening Paystack...";try{const returnUrl=new URL(location.href);returnUrl.search="";returnUrl.hash="";const result=await apiRequest("startSubscription",{plan:$("#billingPlan").value,period:$("#billingPeriod").value,returnUrl:returnUrl.href});window.location.assign(result.checkoutUrl)}catch(error){$("#billingStatus").textContent=error.message;button.textContent="Continue to Paystack";button.removeAttribute("aria-busy");delete button.dataset.submitting;updateBillingSubmitState()}});
     const applyAccessPaymentBase=applyAccess;applyAccess=function(syncMessages=true){applyAccessPaymentBase(syncMessages);if(currentUser?.role==="admin"&&String(currentUser.subscriptionStatus||"").toLowerCase()==="pending_payment"&&!requiredPayment)openBillingModal(true).catch(error=>toast(error.message))};
     async function handlePaystackReturn(){
       const reference=pageParams.get("reference")||pageParams.get("trxref"),tenant=pageParams.get("tenant"),canRetry=Boolean(reference&&tenant);
-      let verified=false;
+      let verified=false,terminalFailure=false;
       try{
         if(!canRetry)throw new Error("Paystack returned without a payment reference. Sign in and retry payment.");
-        const result=await publicApiRequest("paystackReturn",{reference,tenant});verified=true;requiredPayment=false;$("#billingModal").classList.remove("open");document.body.style.overflow="";$("#closeBilling").hidden=false;$("#cancelBilling").hidden=false;$("#billingPlan").disabled=false;$("#billingPeriod").disabled=false;
+        const result=await publicApiRequest("paystackReturn",{reference,tenant});
+        if(result.canceled){
+          terminalFailure=true;
+          const message=result.message||"This checkout was canceled. You can try again now.";
+          $("#loginStatus").textContent=message;
+          toast(message);
+          if(currentUser?.role==="admin"){
+            const required=String(currentUser.subscriptionStatus||"").toLowerCase()==="pending_payment";
+            await openBillingModal(required);
+            if(billingPlans.some(plan=>plan.id===result.plan))$("#billingPlan").value=result.plan;
+            if(["annual","per_term"].includes(result.period))$("#billingPeriod").value=result.period;
+            renderBillingPlanDetails(billingPlans.find(plan=>plan.id===$("#billingPlan").value));
+            renderBillingPrice();
+            $("#billingStatus").textContent=message;
+          }else $("#loginSchoolCode").value=tenant;
+          return;
+        }
+        verified=true;requiredPayment=false;$("#billingModal").classList.remove("open");document.body.style.overflow="";$("#closeBilling").hidden=false;$("#cancelBilling").hidden=false;$("#billingPlan").disabled=false;$("#billingPeriod").disabled=false;
         if(currentUser&&String(currentUser.tenantId||"").toLowerCase()===tenant.toLowerCase()){const subscription=await apiRequest("subscription");Object.assign(currentUser,subscription);sessionStorage.setItem("scholaroCurrentUser",JSON.stringify(currentUser));applyAccess();showView("dashboard");showPendingSchoolCodeConfirmation()}else{$("#loginSchoolCode").value=tenant;$("#loginStatus").textContent=result.message||"Payment confirmed. Sign in to open your school workspace."}
         toast(result.message||"Payment confirmed. Your school subscription is active.");
       }catch(error){
         $("#loginStatus").textContent=error.message;toast(error.message);
-        if(canRetry&&!verified&&await confirmInApp({title:"Retry subscription verification?",message:"The payment reference has been retained. Retry verification before starting another checkout.",confirmLabel:"Retry verification"}))return handlePaystackReturn();
+        if(canRetry&&!verified&&!terminalFailure&&await confirmInApp({title:"Retry subscription verification?",message:"The payment reference has been retained. Retry verification before starting another checkout.",confirmLabel:"Retry verification"}))return handlePaystackReturn();
         if(currentUser?.role==="admin"&&String(currentUser.subscriptionStatus||"").toLowerCase()==="pending_payment")openBillingModal(true).catch(openError=>toast(openError.message));
       }finally{
-        if(verified||!canRetry){const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete("paymentReturn");cleanUrl.searchParams.delete("tenant");cleanUrl.searchParams.delete("reference");cleanUrl.searchParams.delete("trxref");history.replaceState(null,"",cleanUrl.href)}
+        if(verified||terminalFailure||!canRetry){const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete("paymentReturn");cleanUrl.searchParams.delete("tenant");cleanUrl.searchParams.delete("reference");cleanUrl.searchParams.delete("trxref");history.replaceState(null,"",cleanUrl.href)}
       }
     }
     async function handleSchoolFeePaystackReturn(){
