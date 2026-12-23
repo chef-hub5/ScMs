@@ -959,7 +959,7 @@ function doPost(e) {
       if (requestedCampusId && requestedCampusId !== assignedCampusId) {
         return json_({ ok: false, error: "You are not authorized to access that campus." });
       }
-      const ownerOnlyActions = ["startSubscription", "schoolPaystackSettings", "saveSchoolPaystackSettings", "updateProfile", "getAuditLog", "inviteCampusAdmin", "saveUser", "completeBrandingSetup", "announcement", "publishAnnouncement", "editMessage", "deleteMessage", "saveAutopilotSettings", "saveStudentPortalSettings", "getModuleSettings", "saveModuleSettings"];
+      const ownerOnlyActions = ["startSubscription", "saveSchoolPaystackSettings", "updateProfile", "getAuditLog", "inviteCampusAdmin", "saveUser", "completeBrandingSetup", "announcement", "publishAnnouncement", "editMessage", "deleteMessage", "saveAutopilotSettings", "saveStudentPortalSettings", "getModuleSettings", "saveModuleSettings"];
       if (ownerOnlyActions.includes(String(body.action || ""))) {
         return json_({ ok: false, error: "Only the school owner can manage this school-wide setting." });
       }
